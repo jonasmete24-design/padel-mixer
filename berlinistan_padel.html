@@ -1,0 +1,1878 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Berlinistan Padel</title>
+
+  <!-- iOS PWA Meta Tags für Vollbildmodus auf dem Home-Bildschirm -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Berlinistan Padel" />
+  <meta name="theme-color" content="#2B54EE" />
+
+  <!-- Eingebettetes SVG App-Icon (Playtomic Blau & Neon-Lime) -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%232B54EE'/%3E%3Ccircle cx='256' cy='256' r='164' fill='%23D8FF00'/%3E%3Cpath d='M138 148 C 218 218, 218 294, 138 364' stroke='%23FFFFFF' stroke-width='22' fill='none' stroke-linecap='round'/%3E%3Cpath d='M374 148 C 294 218, 294 294, 374 364' stroke='%23FFFFFF' stroke-width='22' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%232B54EE'/%3E%3Ccircle cx='256' cy='256' r='164' fill='%23D8FF00'/%3E%3Cpath d='M138 148 C 218 218, 218 294, 138 364' stroke='%23FFFFFF' stroke-width='22' fill='none' stroke-linecap='round'/%3E%3Cpath d='M374 148 C 294 218, 294 294, 374 364' stroke='%23FFFFFF' stroke-width='22' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Firebase App & Realtime Database SDK (Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --pt-blue: #2B54EE;
+      --pt-lime: #D8FF00;
+      --pt-bg: #F4F6FA;
+      --pt-card: #FFFFFF;
+      --pt-border: #E6ECF2;
+      --pt-navy: #0B1B3D;
+      --pt-muted: #64748B;
+      --pt-coral: #FF5A5F;
+      --pt-gold: #D4A73A;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea, select {
+      user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #E2E8F0;
+      color: var(--pt-navy);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", sans-serif;
+      overscroll-behavior-y: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Mobile-App-Container (zentriert auf Desktop, 100% auf iPhone) */
+    .app-shell {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100vh;
+      margin: 0 auto;
+      background-color: var(--pt-bg);
+      position: relative;
+      padding-bottom: calc(74px + var(--sab));
+      box-shadow: 0 0 32px rgba(11, 27, 61, 0.08);
+    }
+
+    @media (max-width: 430px) {
+      html, body {
+        background-color: var(--pt-bg);
+      }
+      .app-shell {
+        box-shadow: none;
+      }
+    }
+
+    /* Playtomic Card (border-radius: 20px, dezenter Schatten) */
+    .pt-card {
+      background-color: var(--pt-card);
+      border: 1px solid var(--pt-border);
+      border-radius: 20px;
+      box-shadow: 0 3px 12px rgba(11, 27, 61, 0.04);
+    }
+
+    /* Quick-Action Neon-Lime Kreis */
+    .quick-circle {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background-color: var(--pt-lime);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+    .quick-circle.is-active {
+      box-shadow: 0 0 0 2.5px var(--pt-blue);
+    }
+    .quick-btn:active .quick-circle {
+      transform: scale(0.92);
+    }
+
+    /* 3D-Filz-Padel-Ball Button (86px x 86px) */
+    .padel-ball-btn {
+      position: relative;
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 30% 25%, #EEFF66 0%, #CFE820 56%, #99B410 100%);
+      box-shadow:
+        0 10px 18px rgba(0, 0, 0, 0.15),
+        inset 0 -5px 10px rgba(105, 126, 0, 0.35),
+        inset 0 3px 6px rgba(255, 255, 255, 0.55);
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease, filter 0.2s ease;
+    }
+
+    .padel-ball-btn:active:not(:disabled) {
+      transform: scale(0.91);
+      box-shadow:
+        0 4px 10px rgba(0, 0, 0, 0.18),
+        inset 0 -3px 6px rgba(105, 126, 0, 0.45);
+    }
+
+    .padel-ball-btn:disabled {
+      opacity: 0.42;
+      filter: saturate(0.65);
+      cursor: not-allowed;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Runder Icon-Button (Undo, Shuffle, Pause/Play) */
+    .icon-circle-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid #DCE3EC;
+      background-color: #FFFFFF;
+      color: var(--pt-navy);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .icon-circle-btn:active:not(:disabled) {
+      transform: scale(0.92);
+      background-color: #F1F5F9;
+    }
+    .icon-circle-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tap-btn {
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .tap-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    /* Live-Sync Puls-Punkt im Header */
+    @keyframes syncPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.82); }
+    }
+    .sync-dot-live {
+      background-color: #22C55E;
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.35);
+      animation: syncPulse 1.8s infinite ease-in-out;
+    }
+    .sync-dot-offline {
+      background-color: #FACC15;
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.3);
+      animation: syncPulse 1.1s infinite ease-in-out;
+    }
+
+    /* Feste iOS Bottom-Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 430px;
+      background-color: #FFFFFF;
+      border-top: 1px solid #E5E7EB;
+      padding-bottom: var(--sab);
+      z-index: 40;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Subtile Filz-Körnung für die 3D-Padel-Bälle -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <pattern id="felt-grain" width="6" height="6" patternUnits="userSpaceOnUse">
+        <circle cx="1.5" cy="1.5" r="0.7" fill="#7D9600" fill-opacity="0.22" />
+        <circle cx="4.5" cy="4.5" r="0.65" fill="#FFFFFF" fill-opacity="0.28" />
+        <circle cx="4.5" cy="1.5" r="0.5" fill="#6B8200" fill-opacity="0.16" />
+      </pattern>
+    </defs>
+  </svg>
+
+  <div class="app-shell">
+
+    <!-- ========================================================= -->
+    <!-- 1. HEADER (PLAYTOMIC BLAU #2B54EE)                        -->
+    <!-- ========================================================= -->
+    <header style="background-color:#2B54EE; padding-top:calc(14px + var(--sat)); padding-bottom:14px; padding-left:16px; padding-right:16px;"
+            class="sticky top-0 z-30 flex items-center justify-between gap-2 text-white">
+
+      <!-- Links: Berlinistan Padel Logo -->
+      <button onclick="switchTab('players')" class="text-left focus:outline-none min-w-0">
+        <span style="font-size:15.5px; font-weight:800; letter-spacing:0.03em;" class="uppercase text-white leading-none block whitespace-nowrap truncate">
+          BERLINISTAN PADEL
+        </span>
+      </button>
+
+      <!-- Rechts: Location-Pill + Wake-Lock Glocke + Menü -->
+      <div class="flex items-center shrink-0" style="gap:10px;">
+        <button onclick="openRoomModal()" title="Raum wechseln oder teilen"
+          style="background:rgba(15, 35, 125, 0.36); border-radius:999px; padding:5px 9px; font-size:11px; font-weight:700;"
+          class="tap-btn flex items-center gap-1.5 text-white whitespace-nowrap">
+          <span id="sync-status-dot" class="w-2 h-2 rounded-full sync-dot-offline"></span>
+          <span id="header-location-text">LIVE: P3 ARENA</span>
+        </button>
+
+        <!-- Wake-Lock Glocke -->
+        <button onclick="toggleWakeLock()" title="Display wachhalten"
+          class="tap-btn relative flex items-center justify-center text-white focus:outline-none">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          </svg>
+          <span id="wakelock-dot"
+            style="width:7px; height:7px; background-color:#FF5A5F; border-radius:50%; position:absolute; top:0px; right:1px;"></span>
+        </button>
+
+        <!-- Menü-Icon (Tab Mehr) -->
+        <button onclick="switchTab('more')" title="Mehr"
+          class="tap-btn flex items-center justify-center text-white focus:outline-none">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round">
+            <line x1="3.5" y1="6.5" x2="20.5" y2="6.5" />
+            <line x1="3.5" y1="12" x2="20.5" y2="12" />
+            <line x1="3.5" y1="17.5" x2="20.5" y2="17.5" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- 2. QUICK-ACTIONS (WEISS + 4 RUNDEN NEON-LIME BUTTONS)     -->
+    <!-- ========================================================= -->
+    <section style="background-color:#FFFFFF; padding:16px 16px 14px; border-bottom:1px solid #EDF1F6;">
+      <div class="grid grid-cols-4 gap-2 text-center">
+
+        <!-- 1. Spieler -->
+        <button onclick="switchTab('players')" class="quick-btn flex flex-col items-center focus:outline-none">
+          <div id="qa-circle-players" class="quick-circle is-active">
+            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#0B1B3D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15.5 19v-1.3a3.5 3.5 0 0 0-3.5-3.5H7.5A3.5 3.5 0 0 0 4 17.7V19" />
+              <circle cx="9.75" cy="8.5" r="3" />
+              <path d="M20 19v-1.2a3.2 3.2 0 0 0-2.4-3.1" />
+              <path d="M15.3 5.7a3 3 0 0 1 0 5.6" />
+            </svg>
+          </div>
+          <span style="font-size:12px; color:#0B1B3D; font-weight:600; margin-top:7px;">Spieler</span>
+        </button>
+
+        <!-- 2. Scoreboard -->
+        <button onclick="switchTab('match')" class="quick-btn flex flex-col items-center focus:outline-none">
+          <div id="qa-circle-match" class="quick-circle">
+            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#0B1B3D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2.5" y="5" width="19" height="14" rx="1.8" />
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="7" y1="5" x2="7" y2="19" />
+              <line x1="17" y1="5" x2="17" y2="19" />
+              <line x1="7" y1="12" x2="17" y2="12" />
+            </svg>
+          </div>
+          <span style="font-size:12px; color:#0B1B3D; font-weight:600; margin-top:7px;">Scoreboard</span>
+        </button>
+
+        <!-- 3. Rotation -->
+        <button onclick="switchTab('rotation')" class="quick-btn flex flex-col items-center focus:outline-none">
+          <div id="qa-circle-rotation" class="quick-circle">
+            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#0B1B3D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 9h12l-3.2-3.2" />
+              <path d="M18 15H6l3.2 3.2" />
+            </svg>
+          </div>
+          <span style="font-size:12px; color:#0B1B3D; font-weight:600; margin-top:7px;">Rotation</span>
+        </button>
+
+        <!-- 4. Tabelle -->
+        <button onclick="switchTab('standings')" class="quick-btn flex flex-col items-center focus:outline-none">
+          <div id="qa-circle-standings" class="quick-circle">
+            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#0B1B3D" stroke-width="1.8" stroke-linecap="round">
+              <circle cx="5.5" cy="7.5" r="1" fill="#0B1B3D" stroke="none" />
+              <line x1="9.5" y1="7.5" x2="19" y2="7.5" />
+              <circle cx="5.5" cy="12" r="1" fill="#0B1B3D" stroke="none" />
+              <line x1="9.5" y1="12" x2="19" y2="12" />
+              <circle cx="5.5" cy="16.5" r="1" fill="#0B1B3D" stroke="none" />
+              <line x1="9.5" y1="16.5" x2="19" y2="16.5" />
+            </svg>
+          </div>
+          <span style="font-size:12px; color:#0B1B3D; font-weight:600; margin-top:7px;">Tabelle</span>
+        </button>
+
+      </div>
+    </section>
+
+    <!-- Kompakte Toast-Meldung -->
+    <div id="toast-box" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[398px]">
+      <div style="background:#0B1B3D; color:#FFFFFF; border-radius:14px; padding:10px 14px;"
+           class="flex items-center justify-between gap-3 shadow-lg">
+        <span id="toast-text" class="text-xs font-semibold"></span>
+        <button onclick="hideToast()" class="text-[11px] font-bold px-2 py-0.5 rounded bg-white/15">OK</button>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- HAUPTBEREICH (5 VIEWS)                                    -->
+    <!-- ========================================================= -->
+    <main style="padding:14px 14px 22px;" class="space-y-3.5">
+
+      <!-- ======================================================= -->
+      <!-- TAB 1: SPIELER (STANDARD-STARTANSICHT)                  -->
+      <!-- ======================================================= -->
+      <section id="view-players" class="space-y-3.5">
+        <div class="pt-card p-4 space-y-4">
+          <!-- Kopfzeile: Titel + Zähler -->
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold uppercase tracking-tight text-[#0B1B3D]">SPIELER</h2>
+            <span id="active-players-count"
+                  style="background:#D8FF00; color:#0B1B3D; font-size:11.5px; font-weight:800; padding:4px 11px; border-radius:999px;">
+              0 aktiv
+            </span>
+          </div>
+
+          <!-- Kompakte Eingabezeile: Name... + runder blauer "+"-Button -->
+          <form onsubmit="handleAddPlayer(event)" class="flex items-center gap-2">
+            <input id="new-player-input" type="text" maxlength="16" placeholder="Name..." autocomplete="off"
+              class="flex-1 h-11 px-4 rounded-full bg-[#F4F6FA] border border-[#DCE3EC] focus:bg-white focus:border-[#2B54EE] focus:outline-none text-sm font-semibold text-[#0B1B3D]" />
+            <button type="submit" aria-label="Spieler hinzufügen"
+              style="background:#2B54EE;"
+              class="tap-btn w-11 h-11 rounded-full text-white flex items-center justify-center shrink-0 shadow-sm">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            </button>
+          </form>
+
+          <!-- Antippbare Spieler-Chips (2-Spalten-Grid) -->
+          <div id="players-grid" class="grid grid-cols-2 gap-2.5">
+            <!-- Dynamisch befüllt -->
+          </div>
+
+          <!-- Prominenter Pill-Button unten: Session starten / Zum Live-Match -->
+          <div class="pt-1">
+            <button id="start-session-btn" onclick="handleStartSession()"
+              style="background:#2B54EE;"
+              class="tap-btn w-full h-12 rounded-full text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md disabled:opacity-40">
+              <span id="start-session-label">Session starten</span>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- TAB 2: MATCH (LIVE SCOREBOARD + PAUSE + MINI-TABELLE)   -->
+      <!-- ======================================================= -->
+      <section id="view-match" class="hidden space-y-3.5">
+
+        <!-- Hinweis bei < 4 aktiven Spielern -->
+        <div id="min-players-notice" class="hidden pt-card p-5 text-center space-y-3">
+          <p class="text-sm font-extrabold text-[#0B1B3D]">Mind. 4 Spieler aktivieren</p>
+          <button onclick="switchTab('players')"
+            style="background:#2B54EE;"
+            class="tap-btn px-6 py-2.5 rounded-full text-white text-xs font-bold">
+            Zu Spieler
+          </button>
+        </div>
+
+        <!-- MATCH CARD -->
+        <div id="card-live-match" class="pt-card p-4">
+          <!-- Header: RUNDE X links, 11 (+2) Pill rechts -->
+          <div class="flex items-center justify-between">
+            <h2 id="live-round-title" class="text-sm font-extrabold uppercase tracking-tight text-[#0B1B3D]">
+              RUNDE 1
+            </h2>
+            <span class="px-2.5 py-1 rounded-full bg-[#F4F6FA] border border-[#E6ECF2] text-[11px] font-bold text-[#64748B]">
+              11 (+2)
+            </span>
+          </div>
+
+          <!-- 3-Spalten-Scoreboard: Ball A | Score & Timer | Ball B -->
+          <div class="mt-4 grid grid-cols-[86px_1fr_86px] items-center gap-2">
+
+            <!-- LINKS: 3D-PADEL-BALL +1 (TEAM A) -->
+            <button id="ball-btn-a" onclick="addPoint('A')" aria-label="+1 Team A" class="padel-ball-btn">
+              <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" fill="none">
+                <circle cx="50" cy="50" r="50" fill="url(#felt-grain)" />
+                <path d="M 16 25 C 39 42, 39 58, 16 75" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round" opacity="0.9" />
+                <path d="M 84 25 C 61 42, 61 58, 84 75" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round" opacity="0.9" />
+              </svg>
+              <div class="relative z-10 flex flex-col items-center leading-none">
+                <span style="font-size:26px; font-weight:800; color:#0B1B3D;">+1</span>
+                <span style="font-size:9px; font-weight:800; letter-spacing:0.04em; color:#0B1B3D; margin-top:2px;">TEAM A</span>
+              </div>
+            </button>
+
+            <!-- MITTE: SPIELSTAND & TIMER -->
+            <div class="flex flex-col items-center text-center min-w-0">
+              <div class="flex items-center justify-center gap-1.5 tabular-nums"
+                   style="font-size:44px; font-weight:800; color:#0B1B3D; line-height:1;">
+                <span id="score-a">0</span>
+                <span style="font-size:30px; font-weight:700; color:#94A3B8;">–</span>
+                <span id="score-b">0</span>
+              </div>
+              <div id="live-timer" class="tabular-nums mt-1.5 text-xs font-semibold text-[#64748B]">
+                00:00
+              </div>
+            </div>
+
+            <!-- RECHTS: 3D-PADEL-BALL +1 (TEAM B) -->
+            <button id="ball-btn-b" onclick="addPoint('B')" aria-label="+1 Team B" class="padel-ball-btn">
+              <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" fill="none">
+                <circle cx="50" cy="50" r="50" fill="url(#felt-grain)" />
+                <path d="M 16 25 C 39 42, 39 58, 16 75" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round" opacity="0.9" />
+                <path d="M 84 25 C 61 42, 61 58, 84 75" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round" opacity="0.9" />
+              </svg>
+              <div class="relative z-10 flex flex-col items-center leading-none">
+                <span style="font-size:26px; font-weight:800; color:#0B1B3D;">+1</span>
+                <span style="font-size:9px; font-weight:800; letter-spacing:0.04em; color:#0B1B3D; margin-top:2px;">TEAM B</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Zweispaltig: Team-Badges + Spielernamen (+ Pokal-Icon bei Sieg) -->
+          <div class="mt-4 grid grid-cols-2 gap-3 text-center">
+            <div class="flex flex-col items-center gap-1.5 min-w-0">
+              <div class="flex items-center gap-1">
+                <span style="background:#2B54EE;" class="text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+                  Team A
+                </span>
+                <span id="trophy-a" class="hidden text-[#D4A73A]" title="Sieger">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M18 4h-1V3a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v1H6a2 2 0 0 0-2 2v2a4 4 0 0 0 3.28 3.93A5 5 0 0 0 11 14.9V18H8a1 1 0 0 0 0 2h8a1 1 0 0 0 0-2h-3v-3.1a5 5 0 0 0 3.72-2.97A4 4 0 0 0 20 8V6a2 2 0 0 0-2-2zM6 8V6h1v3.82A2 2 0 0 1 6 8zm12 0a2 2 0 0 1-1 1.82V6h1v2z"/>
+                  </svg>
+                </span>
+              </div>
+              <div id="team-a-names" class="text-[13px] font-semibold text-[#0B1B3D] truncate w-full">
+                –
+              </div>
+            </div>
+
+            <div class="flex flex-col items-center gap-1.5 min-w-0">
+              <div class="flex items-center gap-1">
+                <span style="background:#FF5A5F;" class="text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+                  Team B
+                </span>
+                <span id="trophy-b" class="hidden text-[#D4A73A]" title="Sieger">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M18 4h-1V3a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v1H6a2 2 0 0 0-2 2v2a4 4 0 0 0 3.28 3.93A5 5 0 0 0 11 14.9V18H8a1 1 0 0 0 0 2h8a1 1 0 0 0 0-2h-3v-3.1a5 5 0 0 0 3.72-2.97A4 4 0 0 0 20 8V6a2 2 0 0 0-2-2zM6 8V6h1v3.82A2 2 0 0 1 6 8zm12 0a2 2 0 0 1-1 1.82V6h1v2z"/>
+                  </svg>
+                </span>
+              </div>
+              <div id="team-b-names" class="text-[13px] font-semibold text-[#0B1B3D] truncate w-full">
+                –
+              </div>
+            </div>
+          </div>
+
+          <!-- STEUERLEISTE UNTEN (abhängig von Status: ready / live / finished) -->
+          <div class="mt-5 pt-3.5 border-t border-[#F1F5F9]">
+
+            <!-- 1. ZUSTAND: READY (Vor Start) -->
+            <div id="controls-ready" class="flex items-center gap-2.5">
+              <button onclick="startCurrentMatch()"
+                style="background:#2B54EE;"
+                class="tap-btn flex-1 h-11 rounded-full text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="#FFFFFF">
+                  <polygon points="6,4 20,12 6,20" />
+                </svg>
+                <span>Match starten</span>
+              </button>
+              <button onclick="reshuffleCurrentReadyMatch()" aria-label="Paarung neu mischen" title="Neu mischen"
+                class="icon-circle-btn shrink-0">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="16 3 21 3 21 8" />
+                  <line x1="4" y1="20" x2="21" y2="3" />
+                  <polyline points="21 16 21 21 16 21" />
+                  <line x1="15" y1="15" x2="21" y2="21" />
+                  <line x1="4" y1="4" x2="9" y2="9" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- 2. ZUSTAND: LIVE (Nur Icon-Buttons + optional Matchball-Pill) -->
+            <div id="controls-live" class="hidden flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <!-- Runder Undo-Icon-Button (KEIN Text) -->
+                <button id="undo-btn-live" onclick="undoLastPoint()" aria-label="Letzten Punkt rückgängig" title="Rückgängig"
+                  class="icon-circle-btn">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 14 4 9l5-5" />
+                    <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11" />
+                  </svg>
+                </button>
+
+                <!-- Runder Timer-Pause/Resume-Icon-Button -->
+                <button id="pause-timer-btn" onclick="toggleMatchTimerPause()" aria-label="Timer pausieren oder fortsetzen" title="Timer Pause/Start"
+                  class="icon-circle-btn">
+                  <svg id="pause-timer-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="6" y="5" width="4" height="14" rx="1.2" />
+                    <rect x="14" y="5" width="4" height="14" rx="1.2" />
+                  </svg>
+                </button>
+              </div>
+
+              <!-- Kompaktes Matchball-Pill (nur sichtbar bei Matchball) -->
+              <div id="matchball-pill" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="9.5" />
+                  <path d="M6.2 6.2 C 10.5 10, 10.5 14, 6.2 17.8" stroke-linecap="round" />
+                  <path d="M17.8 6.2 C 13.5 10, 13.5 14, 17.8 17.8" stroke-linecap="round" />
+                </svg>
+                <span id="matchball-text">Matchball A</span>
+              </div>
+            </div>
+
+            <!-- 3. ZUSTAND: FINISHED (Nächste Runde + Undo-Icon) -->
+            <div id="controls-finished" class="hidden flex items-center gap-2.5">
+              <button onclick="completeRoundAndStartNext()"
+                style="background:#2B54EE;"
+                class="tap-btn flex-1 h-11 rounded-full text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm">
+                <span>Runde abschließen &amp; Nächste</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </button>
+              <button onclick="undoLastPoint()" aria-label="Letzten Punkt rückgängig" title="Rückgängig"
+                class="icon-circle-btn shrink-0">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 14 4 9l5-5" />
+                  <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11" />
+                </svg>
+              </button>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- KOMPAKTE PAUSEN-ZEILE (nur sichtbar wenn > 4 aktive Spieler) -->
+        <div id="card-bench-bar" class="hidden pt-card px-4 py-3 flex items-center gap-2.5 text-xs text-[#0B1B3D]">
+          <svg class="shrink-0 text-[#64748B]" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="9.5" />
+            <line x1="10" y1="9" x2="10" y2="15" />
+            <line x1="14" y1="9" x2="14" y2="15" />
+          </svg>
+          <span id="bench-bar-text" class="font-semibold truncate">Pause: –</span>
+        </div>
+
+        <!-- KOMPAKTE MINI-TABELLE -->
+        <div class="pt-card p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-extrabold uppercase tracking-tight text-[#0B1B3D]">TABELLE</h3>
+            <button onclick="switchTab('standings')" class="tap-btn text-xs font-bold text-[#2B54EE]">Alle</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr style="background:#F4F6FA; font-size:11px; color:#64748B; font-weight:600;">
+                  <th class="py-1.5 pl-2.5 pr-1 rounded-l-lg w-10">#</th>
+                  <th class="py-1.5 px-2">Spieler</th>
+                  <th class="py-1.5 px-1.5 text-center">S/N</th>
+                  <th class="py-1.5 px-1.5 text-center">+/-</th>
+                  <th class="py-1.5 pl-1.5 pr-2.5 text-right rounded-r-lg">Pkt</th>
+                </tr>
+              </thead>
+              <tbody id="mini-standings-body" class="divide-y divide-[#EEF2F6] tabular-nums text-[13px]">
+                <!-- Dynamisch -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- TAB 3: ROTATION (VORSCHAU & HISTORIE)                   -->
+      <!-- ======================================================= -->
+      <section id="view-rotation" class="hidden space-y-3.5">
+        <div class="pt-card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold uppercase tracking-tight text-[#0B1B3D]">NÄCHSTE RUNDE</h2>
+            <button onclick="reshuffleNextPreview()" aria-label="Nächste Paarung neu mischen" title="Neu mischen"
+              class="icon-circle-btn !w-9 !h-9">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="16 3 21 3 21 8" />
+                <line x1="4" y1="20" x2="21" y2="3" />
+                <polyline points="21 16 21 21 16 21" />
+                <line x1="15" y1="15" x2="21" y2="21" />
+                <line x1="4" y1="4" x2="9" y2="9" />
+              </svg>
+            </button>
+          </div>
+          <div id="rotation-preview-container">
+            <!-- Dynamisch befüllt -->
+          </div>
+        </div>
+
+        <div class="pt-card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-tight text-[#0B1B3D]">HISTORIE</h3>
+            <span id="history-count-label"
+              class="px-2.5 py-0.5 rounded-full bg-[#F4F6FA] border border-[#E6ECF2] text-[11px] font-bold text-[#64748B]">
+              0
+            </span>
+          </div>
+          <div id="rotation-history-container" class="space-y-2">
+            <!-- Dynamisch befüllt -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- TAB 4: TABELLE (VOLLSTÄNDIGE WERTUNG)                   -->
+      <!-- ======================================================= -->
+      <section id="view-standings" class="hidden space-y-3.5">
+        <div class="pt-card p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-extrabold uppercase tracking-tight text-[#0B1B3D]">TABELLE</h2>
+            <span id="full-standings-sub" class="text-xs font-semibold text-[#64748B]">0 Runden</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr style="background:#F4F6FA; font-size:11px; color:#64748B; font-weight:600;">
+                  <th class="py-2 pl-2.5 pr-1 rounded-l-lg w-10">#</th>
+                  <th class="py-2 px-1.5">Spieler</th>
+                  <th class="py-2 px-1.5 text-center">S/N</th>
+                  <th class="py-2 px-1.5 text-center">+/-</th>
+                  <th class="py-2 px-1.5 text-center">Pause</th>
+                  <th class="py-2 pl-1.5 pr-2.5 text-right rounded-r-lg">Pkt</th>
+                </tr>
+              </thead>
+              <tbody id="full-standings-body" class="divide-y divide-[#EEF2F6] tabular-nums text-[13px]">
+                <!-- Dynamisch befüllt -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- TAB 5: MEHR (RAUM-SYNC, WAKE LOCK, BACKUP, RESET)       -->
+      <!-- ======================================================= -->
+      <section id="view-more" class="hidden space-y-3.5">
+        <div class="pt-card p-4 space-y-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-sm font-extrabold uppercase tracking-tight text-[#0B1B3D]">MEHR</h2>
+            <span id="more-sync-status" class="text-[11px] font-bold text-[#64748B]">Verbindet...</span>
+          </div>
+
+          <button onclick="openRoomModal()"
+            class="tap-btn w-full p-3 rounded-2xl bg-[#F4F6FA] flex items-center justify-between text-left">
+            <span class="text-xs font-bold text-[#0B1B3D]">Raum-Code wechseln</span>
+            <span id="more-location-preview" class="text-xs font-bold text-[#2B54EE]">P3-ARENA</span>
+          </button>
+
+          <button onclick="shareRoomLink()"
+            class="tap-btn w-full p-3 rounded-2xl bg-[#EEF2FF] flex items-center justify-between text-left">
+            <span class="text-xs font-bold text-[#2B54EE]">Raum-Link teilen</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2B54EE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+              <polyline points="16 6 12 2 8 6" />
+              <line x1="12" y1="2" x2="12" y2="15" />
+            </svg>
+          </button>
+
+          <button onclick="toggleWakeLock()"
+            class="tap-btn w-full p-3 rounded-2xl bg-[#F4F6FA] flex items-center justify-between text-left">
+            <span class="text-xs font-bold text-[#0B1B3D]">Display wachhalten</span>
+            <span id="more-wakelock-label" class="text-xs font-bold text-[#64748B]">Aus</span>
+          </button>
+
+          <button onclick="resetSessionPoints()"
+            class="tap-btn w-full p-3 rounded-2xl bg-[#FFF5F5] flex items-center justify-between text-left">
+            <span class="text-xs font-bold text-[#FF5A5F]">Session zurücksetzen</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF5A5F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="1 4 1 10 7 10" />
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- JSON Export & Import -->
+        <div class="pt-card p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase text-[#0B1B3D]">JSON BACKUP</h3>
+            <button onclick="exportBackupJSON()"
+              style="background:#2B54EE;"
+              class="tap-btn px-3 py-1.5 rounded-full text-white text-[11px] font-bold">
+              Export
+            </button>
+          </div>
+          <textarea id="json-backup-input" rows="3" placeholder="JSON einfügen..."
+            class="w-full p-2.5 rounded-xl bg-[#F4F6FA] border border-[#DCE3EC] text-[11px] text-[#0B1B3D] focus:outline-none focus:border-[#2B54EE]"></textarea>
+          <button onclick="importBackupJSON()"
+            style="background:#0B1B3D;"
+            class="tap-btn w-full py-2.5 rounded-full text-white text-xs font-bold">
+            Import
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- 5. FESTE BOTTOM NAVIGATION (5 TABS)                       -->
+    <!-- ========================================================= -->
+    <nav class="bottom-nav">
+      <div class="grid grid-cols-5 h-[58px]">
+
+        <!-- 1. Spieler -->
+        <button onclick="switchTab('players')" id="bnav-players"
+          class="flex flex-col items-center justify-center gap-0.5 text-[#2B54EE] focus:outline-none">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15.5 19v-1.3a3.5 3.5 0 0 0-3.5-3.5H7.5A3.5 3.5 0 0 0 4 17.7V19" />
+            <circle cx="9.75" cy="8.5" r="3" />
+            <path d="M20 19v-1.2a3.2 3.2 0 0 0-2.4-3.1" />
+            <path d="M15.3 5.7a3 3 0 0 1 0 5.6" />
+          </svg>
+          <span style="font-size:11px; font-weight:600;">Spieler</span>
+        </button>
+
+        <!-- 2. Scoreboard -->
+        <button onclick="switchTab('match')" id="bnav-match"
+          class="flex flex-col items-center justify-center gap-0.5 text-[#64748B] focus:outline-none">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2.5" y="5" width="19" height="14" rx="1.8" />
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="7" y1="5" x2="7" y2="19" />
+            <line x1="17" y1="5" x2="17" y2="19" />
+            <line x1="7" y1="12" x2="17" y2="12" />
+          </svg>
+          <span style="font-size:11px; font-weight:500;">Scoreboard</span>
+        </button>
+
+        <!-- 3. Rotation -->
+        <button onclick="switchTab('rotation')" id="bnav-rotation"
+          class="flex flex-col items-center justify-center gap-0.5 text-[#64748B] focus:outline-none">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9h12l-3.2-3.2" />
+            <path d="M18 15H6l3.2 3.2" />
+          </svg>
+          <span style="font-size:11px; font-weight:500;">Rotation</span>
+        </button>
+
+        <!-- 4. Tabelle -->
+        <button onclick="switchTab('standings')" id="bnav-standings"
+          class="flex flex-col items-center justify-center gap-0.5 text-[#64748B] focus:outline-none">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+            <circle cx="5.5" cy="7.5" r="1" fill="currentColor" stroke="none" />
+            <line x1="9.5" y1="7.5" x2="19" y2="7.5" />
+            <circle cx="5.5" cy="12" r="1" fill="currentColor" stroke="none" />
+            <line x1="9.5" y1="12" x2="19" y2="12" />
+            <circle cx="5.5" cy="16.5" r="1" fill="currentColor" stroke="none" />
+            <line x1="9.5" y1="16.5" x2="19" y2="16.5" />
+          </svg>
+          <span style="font-size:11px; font-weight:500;">Tabelle</span>
+        </button>
+
+        <!-- 5. Mehr -->
+        <button onclick="switchTab('more')" id="bnav-more"
+          class="flex flex-col items-center justify-center gap-0.5 text-[#64748B] focus:outline-none">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="6" cy="12" r="1.8" />
+            <circle cx="12" cy="12" r="1.8" />
+            <circle cx="18" cy="12" r="1.8" />
+          </svg>
+          <span style="font-size:11px; font-weight:500;">Mehr</span>
+        </button>
+
+      </div>
+    </nav>
+
+  </div>
+
+  <!-- Modal: Raum wechseln & Link teilen -->
+  <div id="room-modal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-[330px] rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold uppercase text-[#0B1B3D]">LIVE-RAUM</h3>
+        <button onclick="shareRoomLink()" class="text-xs font-bold text-[#2B54EE]">Link kopieren</button>
+      </div>
+      <input id="room-modal-input" type="text" maxlength="20" placeholder="P3-ARENA"
+        class="w-full h-11 px-3.5 rounded-xl bg-[#F4F6FA] border border-[#DCE3EC] text-sm font-semibold uppercase text-[#0B1B3D] focus:outline-none focus:border-[#2B54EE]" />
+      <div class="flex gap-2">
+        <button onclick="closeRoomModal()" class="flex-1 py-2.5 rounded-full bg-[#F4F6FA] text-xs font-bold text-[#64748B]">Abbrechen</button>
+        <button onclick="saveRoomModal()" style="background:#2B54EE;" class="flex-1 py-2.5 rounded-full text-xs font-bold text-white">Wechseln</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT: FIREBASE LIVE-SYNC, ROTATION & SCOREBOARD     -->
+  <!-- ========================================================= -->
+  <script>
+    // Firebase Realtime Database Konfiguration
+    const firebaseConfig = {
+      apiKey: "AIzaSyAmKkRl4gFn8Q-DzUM85b1I0nb8UY0-INg",
+      authDomain: "berlinistan-padel.firebaseapp.com",
+      databaseURL: "https://berlinistan-padel-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "berlinistan-padel",
+      storageBucket: "berlinistan-padel.firebasestorage.app",
+      messagingSenderId: "440515112432",
+      appId: "1:440515112432:web:d9a55082b4932c1c84c135",
+      measurementId: "G-ESF2SY5J1D"
+    };
+
+    const TARGET_POINTS = 11;
+    const DEFAULT_ROOM = 'P3-ARENA';
+    const STORAGE_PREFIX = 'padel_mixer_rtdb_cache_';
+
+    let db = null;
+    let roomRef = null;
+    let currentRoomId = DEFAULT_ROOM;
+    let isFirebaseConnected = false;
+
+    let state = {
+      players: [],
+      matches: [],
+      currentMatch: null, // { round, teamA, teamB, scoreA, scoreB, bench, historyStack, status: 'ready'|'live'|'finished', timer: { running, startedAt, elapsedMs } }
+      previewSeed: 0
+    };
+
+    let activeTab = 'players'; // Startseite = Spielerauswahl
+    let wakeLock = null;
+    let wakeLockActive = false;
+    let timerInterval = null;
+    let toastTimeout = null;
+
+    // ---------------------------------------------------------
+    // RAUM-ID & NORMALISIERUNG (WICHTIG FÜR FIREBASE RTDB)
+    // ---------------------------------------------------------
+    function sanitizeRoomId(raw) {
+      const cleaned = String(raw || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+      return cleaned || DEFAULT_ROOM;
+    }
+
+    function formatRoomDisplay(roomId) {
+      return roomId.replace(/-/g, ' ');
+    }
+
+    function resolveInitialRoomId() {
+      const params = new URLSearchParams(window.location.search);
+      const urlRoom = params.get('room');
+      if (urlRoom) {
+        const clean = sanitizeRoomId(urlRoom);
+        try { localStorage.setItem('padel_mixer_last_room', clean); } catch (e) {}
+        return clean;
+      }
+      try {
+        const saved = localStorage.getItem('padel_mixer_last_room');
+        if (saved) return sanitizeRoomId(saved);
+      } catch (e) {}
+      return DEFAULT_ROOM;
+    }
+
+    // Firebase speichert keine leeren Arrays -> jeden Snapshot sauber normalisieren
+    function normalizeState(raw) {
+      const src = raw && typeof raw === 'object' ? raw : {};
+
+      const players = Array.isArray(src.players)
+        ? src.players.filter(Boolean).map(p => ({
+            id: String(p.id || ('p_' + Math.random().toString(36).slice(2, 7))),
+            name: String(p.name || 'Spieler'),
+            active: p.active !== false
+          }))
+        : [];
+
+      const matches = Array.isArray(src.matches)
+        ? src.matches.filter(Boolean).map((m, idx) => ({
+            id: String(m.id || ('match_' + idx)),
+            round: typeof m.round === 'number' ? m.round : idx + 1,
+            teamA: Array.isArray(m.teamA) ? m.teamA.filter(Boolean) : [],
+            teamB: Array.isArray(m.teamB) ? m.teamB.filter(Boolean) : [],
+            scoreA: Number(m.scoreA) || 0,
+            scoreB: Number(m.scoreB) || 0,
+            bench: Array.isArray(m.bench) ? m.bench.filter(Boolean) : []
+          }))
+        : [];
+
+      let currentMatch = null;
+      if (src.currentMatch && typeof src.currentMatch === 'object') {
+        const cm = src.currentMatch;
+        const rawTimer = cm.timer && typeof cm.timer === 'object' ? cm.timer : {};
+        currentMatch = {
+          round: typeof cm.round === 'number' ? cm.round : matches.length + 1,
+          teamA: Array.isArray(cm.teamA) ? cm.teamA.filter(Boolean) : [],
+          teamB: Array.isArray(cm.teamB) ? cm.teamB.filter(Boolean) : [],
+          scoreA: Number(cm.scoreA) || 0,
+          scoreB: Number(cm.scoreB) || 0,
+          bench: Array.isArray(cm.bench) ? cm.bench.filter(Boolean) : [],
+          historyStack: Array.isArray(cm.historyStack) ? cm.historyStack.filter(Boolean) : [],
+          status: ['ready', 'live', 'finished'].includes(cm.status) ? cm.status : 'ready',
+          timer: {
+            running: Boolean(rawTimer.running),
+            startedAt: typeof rawTimer.startedAt === 'number' ? rawTimer.startedAt : null,
+            elapsedMs: typeof rawTimer.elapsedMs === 'number' ? rawTimer.elapsedMs : 0
+          }
+        };
+      }
+
+      return {
+        players,
+        matches,
+        currentMatch,
+        previewSeed: Number(src.previewSeed) || 0
+      };
+    }
+
+    // ---------------------------------------------------------
+    // INITIALISIERUNG, FIREBASE LIVE-SYNC & OFFLINE-CACHE
+    // ---------------------------------------------------------
+    function initApp() {
+      currentRoomId = resolveInitialRoomId();
+      loadLocalCache(currentRoomId);
+
+      initFirebase();
+      startTimerLoop();
+      switchTab('players');
+    }
+
+    function initFirebase() {
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        db = firebase.database();
+
+        // Verbindungsstatus (.info/connected) live überwachen
+        db.ref('.info/connected').on('value', (snap) => {
+          isFirebaseConnected = snap.val() === true;
+          updateConnectionUI();
+        });
+
+        connectToRoom(currentRoomId);
+      } catch (err) {
+        console.error('Firebase Init Fehler:', err);
+        isFirebaseConnected = false;
+        updateConnectionUI();
+      }
+    }
+
+    function connectToRoom(roomId) {
+      if (roomRef) {
+        roomRef.off();
+      }
+
+      currentRoomId = sanitizeRoomId(roomId);
+      try { localStorage.setItem('padel_mixer_last_room', currentRoomId); } catch (e) {}
+
+      // URL-Parameter leise aktualisieren (ohne Reload)
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', currentRoomId);
+        window.history.replaceState({}, '', url.toString());
+      } catch (e) {}
+
+      loadLocalCache(currentRoomId);
+      renderAll();
+
+      if (!db) return;
+
+      roomRef = db.ref(`rooms/${currentRoomId}`);
+      roomRef.on('value', (snapshot) => {
+        const val = snapshot.val();
+        if (!val) {
+          // Neuer Raum: initialen Standard-State in Firebase anlegen
+          saveState();
+          return;
+        }
+        state = normalizeState(val);
+        saveLocalCache(currentRoomId);
+        renderAll();
+      }, (error) => {
+        console.error('Firebase Sync Fehler:', error);
+        showToast('Sync-Fehler – Offline-Modus aktiv.');
+      });
+    }
+
+    function updateConnectionUI() {
+      const dot = document.getElementById('sync-status-dot');
+      const moreStatus = document.getElementById('more-sync-status');
+      if (dot) {
+        dot.classList.toggle('sync-dot-live', isFirebaseConnected);
+        dot.classList.toggle('sync-dot-offline', !isFirebaseConnected);
+      }
+      if (moreStatus) {
+        moreStatus.textContent = isFirebaseConnected ? 'Live synchronisiert' : 'Offline / Verbindet...';
+        moreStatus.style.color = isFirebaseConnected ? '#16A34A' : '#CA8A04';
+      }
+    }
+
+    function saveLocalCache(roomId) {
+      try {
+        localStorage.setItem(STORAGE_PREFIX + roomId, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadLocalCache(roomId) {
+      try {
+        const raw = localStorage.getItem(STORAGE_PREFIX + roomId);
+        if (raw) {
+          state = normalizeState(JSON.parse(raw));
+        } else {
+          state = normalizeState(null);
+        }
+      } catch (e) {
+        state = normalizeState(null);
+      }
+    }
+
+    function saveState() {
+      saveLocalCache(currentRoomId);
+      if (roomRef) {
+        roomRef.set(state).catch((err) => {
+          console.error('Firebase Write Fehler:', err);
+        });
+      }
+    }
+
+    function getActivePlayers() {
+      return state.players.filter(p => p.active);
+    }
+
+    function getPlayerName(id) {
+      const p = state.players.find(pl => pl.id === id);
+      return p ? p.name : 'Spieler';
+    }
+
+    // ---------------------------------------------------------
+    // STATISTIK-ENGINE
+    // ---------------------------------------------------------
+    function computeStats(matchHistory) {
+      const map = {};
+      state.players.forEach(p => {
+        map[p.id] = {
+          id: p.id,
+          name: p.name,
+          active: p.active,
+          gamesPlayed: 0,
+          wins: 0,
+          losses: 0,
+          pointsFor: 0,
+          pointsAgainst: 0,
+          diff: 0,
+          benchCount: 0,
+          lastPlayedRound: 0,
+          teammates: {},
+          opponents: {}
+        };
+      });
+
+      matchHistory.forEach((m, idx) => {
+        const rNum = m.round || idx + 1;
+        const aWon = m.scoreA > m.scoreB;
+        const bWon = m.scoreB > m.scoreA;
+
+        m.teamA.forEach(pid => {
+          const s = map[pid];
+          if (!s) return;
+          s.gamesPlayed += 1;
+          s.pointsFor += m.scoreA;
+          s.pointsAgainst += m.scoreB;
+          s.diff = s.pointsFor - s.pointsAgainst;
+          s.lastPlayedRound = rNum;
+          if (aWon) s.wins += 1;
+          else if (bWon) s.losses += 1;
+
+          m.teamA.forEach(other => {
+            if (other !== pid) s.teammates[other] = (s.teammates[other] || 0) + 1;
+          });
+          m.teamB.forEach(opp => {
+            s.opponents[opp] = (s.opponents[opp] || 0) + 1;
+          });
+        });
+
+        m.teamB.forEach(pid => {
+          const s = map[pid];
+          if (!s) return;
+          s.gamesPlayed += 1;
+          s.pointsFor += m.scoreB;
+          s.pointsAgainst += m.scoreA;
+          s.diff = s.pointsFor - s.pointsAgainst;
+          s.lastPlayedRound = rNum;
+          if (bWon) s.wins += 1;
+          else if (aWon) s.losses += 1;
+
+          m.teamB.forEach(other => {
+            if (other !== pid) s.teammates[other] = (s.teammates[other] || 0) + 1;
+          });
+          m.teamA.forEach(opp => {
+            s.opponents[opp] = (s.opponents[opp] || 0) + 1;
+          });
+        });
+
+        if (Array.isArray(m.bench)) {
+          m.bench.forEach(pid => {
+            if (map[pid]) map[pid].benchCount += 1;
+          });
+        }
+      });
+
+      return map;
+    }
+
+    // ---------------------------------------------------------
+    // FAIRE AMERICANO-ROTATIONS-ENGINE
+    // ---------------------------------------------------------
+    function generateNextMatch(roundNumber, history, seedOffset = 0) {
+      const active = getActivePlayers();
+      if (active.length < 4) return null;
+
+      const stats = computeStats(history);
+
+      const sorted = [...active].sort((a, b) => {
+        const sa = stats[a.id];
+        const sb = stats[b.id];
+        if (sa.gamesPlayed !== sb.gamesPlayed) return sa.gamesPlayed - sb.gamesPlayed;
+        if (sa.lastPlayedRound !== sb.lastPlayedRound) return sa.lastPlayedRound - sb.lastPlayedRound;
+        const ha = (a.name.charCodeAt(0) * 13 + roundNumber * 7 + seedOffset * 5) % 29;
+        const hb = (b.name.charCodeAt(0) * 13 + roundNumber * 7 + seedOffset * 5) % 29;
+        return ha - hb;
+      });
+
+      const playingIds = sorted.slice(0, 4).map(p => p.id);
+      const benchIds = sorted.slice(4).map(p => p.id);
+
+      const [p0, p1, p2, p3] = playingIds;
+      const combos = [
+        { teamA: [p0, p1], teamB: [p2, p3] },
+        { teamA: [p0, p2], teamB: [p1, p3] },
+        { teamA: [p0, p3], teamB: [p1, p2] }
+      ];
+
+      const shift = seedOffset % 3;
+      const rotated = [...combos.slice(shift), ...combos.slice(0, shift)];
+
+      let bestCombo = rotated[0];
+      let minPenalty = Infinity;
+
+      rotated.forEach(c => {
+        const [a1, a2] = c.teamA;
+        const [b1, b2] = c.teamB;
+        const partnerPenalty = (stats[a1]?.teammates[a2] || 0) + (stats[b1]?.teammates[b2] || 0);
+        const oppPenalty =
+          (stats[a1]?.opponents[b1] || 0) +
+          (stats[a1]?.opponents[b2] || 0) +
+          (stats[a2]?.opponents[b1] || 0) +
+          (stats[a2]?.opponents[b2] || 0);
+
+        const total = partnerPenalty * 15 + oppPenalty;
+        if (total < minPenalty) {
+          minPenalty = total;
+          bestCombo = c;
+        }
+      });
+
+      return {
+        round: roundNumber,
+        teamA: bestCombo.teamA,
+        teamB: bestCombo.teamB,
+        scoreA: 0,
+        scoreB: 0,
+        bench: benchIds,
+        historyStack: [],
+        status: 'ready', // Timer startet erst per "Match starten"
+        timer: {
+          running: false,
+          startedAt: null,
+          elapsedMs: 0
+        }
+      };
+    }
+
+    function getNextMatchPreview() {
+      if (getActivePlayers().length < 4) return null;
+      const simHistory = [...state.matches];
+      if (state.currentMatch) {
+        simHistory.push({
+          round: state.currentMatch.round,
+          teamA: state.currentMatch.teamA,
+          teamB: state.currentMatch.teamB,
+          scoreA: 11,
+          scoreB: 9,
+          bench: state.currentMatch.bench
+        });
+      }
+      return generateNextMatch(simHistory.length + 1, simHistory, state.previewSeed);
+    }
+
+    function reshuffleNextPreview() {
+      state.previewSeed += 1;
+      saveState();
+      renderAll();
+    }
+
+    function reshuffleCurrentReadyMatch() {
+      if (!state.currentMatch || state.currentMatch.status !== 'ready') return;
+      state.previewSeed += 1;
+      state.currentMatch = generateNextMatch(state.matches.length + 1, state.matches, state.previewSeed);
+      saveState();
+      renderAll();
+    }
+
+    // ---------------------------------------------------------
+    // SESSION STARTEN & MATCH-STEUERUNG (READY / LIVE / FINISHED)
+    // ---------------------------------------------------------
+    function handleStartSession() {
+      if (getActivePlayers().length < 4) {
+        showToast('Mindestens 4 aktive Spieler nötig.');
+        return;
+      }
+      if (!state.currentMatch) {
+        state.currentMatch = generateNextMatch(state.matches.length + 1, state.matches, state.previewSeed);
+        saveState();
+      }
+      switchTab('match');
+    }
+
+    function startCurrentMatch() {
+      if (!state.currentMatch || state.currentMatch.status !== 'ready') return;
+      state.currentMatch.status = 'live';
+      state.currentMatch.timer = {
+        running: true,
+        startedAt: Date.now(),
+        elapsedMs: 0
+      };
+      saveState();
+      renderMatch();
+      updateTimerDisplay();
+    }
+
+    function toggleMatchTimerPause() {
+      const m = state.currentMatch;
+      if (!m || m.status !== 'live') return;
+
+      if (m.timer.running) {
+        const delta = m.timer.startedAt ? Math.max(0, Date.now() - m.timer.startedAt) : 0;
+        m.timer.elapsedMs = (m.timer.elapsedMs || 0) + delta;
+        m.timer.startedAt = null;
+        m.timer.running = false;
+      } else {
+        m.timer.startedAt = Date.now();
+        m.timer.running = true;
+      }
+      saveState();
+      renderMatch();
+      updateTimerDisplay();
+    }
+
+    function isMatchFinished(scoreA, scoreB) {
+      return (scoreA >= TARGET_POINTS || scoreB >= TARGET_POINTS) && Math.abs(scoreA - scoreB) >= 2;
+    }
+
+    function addPoint(team) {
+      const m = state.currentMatch;
+      if (!m || m.status !== 'live') return;
+
+      if (team === 'A') {
+        m.scoreA += 1;
+        m.historyStack.push('A');
+      } else {
+        m.scoreB += 1;
+        m.historyStack.push('B');
+      }
+
+      if (isMatchFinished(m.scoreA, m.scoreB)) {
+        // Timer automatisch stoppen & synchron speichern
+        if (m.timer.running && m.timer.startedAt) {
+          m.timer.elapsedMs = (m.timer.elapsedMs || 0) + Math.max(0, Date.now() - m.timer.startedAt);
+          m.timer.startedAt = null;
+          m.timer.running = false;
+        }
+        m.status = 'finished';
+        if (navigator.vibrate) navigator.vibrate([45, 35, 80]);
+      } else {
+        if (navigator.vibrate) navigator.vibrate(20);
+      }
+
+      saveState();
+      renderMatch();
+      updateTimerDisplay();
+    }
+
+    function undoLastPoint() {
+      const m = state.currentMatch;
+      if (!m || m.historyStack.length === 0) return;
+
+      const last = m.historyStack.pop();
+      if (last === 'A' && m.scoreA > 0) m.scoreA -= 1;
+      if (last === 'B' && m.scoreB > 0) m.scoreB -= 1;
+
+      // Falls Match gerade beendet war, wieder in Live-Zustand zurücksetzen
+      if (m.status === 'finished' && !isMatchFinished(m.scoreA, m.scoreB)) {
+        m.status = 'live';
+        m.timer.running = true;
+        m.timer.startedAt = Date.now();
+      }
+
+      saveState();
+      renderMatch();
+      updateTimerDisplay();
+    }
+
+    function completeRoundAndStartNext() {
+      const m = state.currentMatch;
+      if (!m || m.status !== 'finished') return;
+
+      state.matches.push({
+        id: 'match_' + Date.now(),
+        round: m.round,
+        teamA: [...m.teamA],
+        teamB: [...m.teamB],
+        scoreA: m.scoreA,
+        scoreB: m.scoreB,
+        bench: [...m.bench]
+      });
+
+      state.currentMatch = generateNextMatch(state.matches.length + 1, state.matches, state.previewSeed);
+      saveState();
+      renderAll();
+    }
+
+    // ---------------------------------------------------------
+    // SYNCHRONER TIMER-LOOP (OHNE DATENBANK-SPAM)
+    // ---------------------------------------------------------
+    function startTimerLoop() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(updateTimerDisplay, 500);
+      updateTimerDisplay();
+    }
+
+    function getMatchElapsedMs(m) {
+      if (!m || !m.timer) return 0;
+      const base = m.timer.elapsedMs || 0;
+      const liveDelta = (m.timer.running && m.timer.startedAt)
+        ? Math.max(0, Date.now() - m.timer.startedAt)
+        : 0;
+      return Math.max(0, base + liveDelta);
+    }
+
+    function updateTimerDisplay() {
+      const el = document.getElementById('live-timer');
+      if (!el) return;
+      const m = state.currentMatch;
+      if (!m || m.status === 'ready') {
+        el.textContent = '00:00';
+        return;
+      }
+      const sec = Math.floor(getMatchElapsedMs(m) / 1000);
+      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+      const ss = String(sec % 60).padStart(2, '0');
+      el.textContent = `${mm}:${ss}`;
+    }
+
+    // ---------------------------------------------------------
+    // SPIELER-VERWALTUNG
+    // ---------------------------------------------------------
+    function handleAddPlayer(e) {
+      e.preventDefault();
+      const input = document.getElementById('new-player-input');
+      const name = input.value.trim();
+      if (!name) return;
+
+      const exists = state.players.find(p => p.name.toLowerCase() === name.toLowerCase());
+      if (exists) {
+        exists.active = true;
+      } else {
+        state.players.push({
+          id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          name,
+          active: true
+        });
+      }
+
+      input.value = '';
+      // Falls aktuelles Match noch im ready-Zustand ist, Paarung frisch berechnen
+      if (state.currentMatch && state.currentMatch.status === 'ready') {
+        state.currentMatch = generateNextMatch(state.matches.length + 1, state.matches, state.previewSeed);
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    function togglePlayerActive(id) {
+      const p = state.players.find(pl => pl.id === id);
+      if (!p) return;
+      p.active = !p.active;
+
+      const activeCount = getActivePlayers().length;
+      if (activeCount < 4) {
+        if (state.currentMatch && state.currentMatch.status === 'ready') {
+          state.currentMatch = null;
+        }
+      } else if (state.currentMatch && state.currentMatch.status === 'ready') {
+        state.currentMatch = generateNextMatch(state.matches.length + 1, state.matches, state.previewSeed);
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    function deletePlayer(e, id) {
+      e.stopPropagation();
+      const stats = computeStats(state.matches);
+      if (stats[id] && stats[id].gamesPlayed > 0) {
+        const p = state.players.find(pl => pl.id === id);
+        if (p) p.active = false;
+        showToast('Spieler deaktiviert (Daten bleiben erhalten).');
+      } else {
+        state.players = state.players.filter(pl => pl.id !== id);
+        if (state.currentMatch && state.currentMatch.status === 'ready') {
+          state.currentMatch = getActivePlayers().length >= 4
+            ? generateNextMatch(state.matches.length + 1, state.matches, state.previewSeed)
+            : null;
+        }
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    // ---------------------------------------------------------
+    // NAVIGATION & RENDERING
+    // ---------------------------------------------------------
+    function switchTab(tab) {
+      activeTab = tab;
+      const tabs = ['players', 'match', 'rotation', 'standings', 'more'];
+
+      // Falls auf Match gewechselt wird und noch kein Match generiert wurde, aber >= 4 Spieler aktiv sind
+      if (tab === 'match' && !state.currentMatch && getActivePlayers().length >= 4) {
+        state.currentMatch = generateNextMatch(state.matches.length + 1, state.matches, state.previewSeed);
+        saveState();
+      }
+
+      tabs.forEach(t => {
+        const viewEl = document.getElementById(`view-${t}`);
+        if (viewEl) viewEl.classList.toggle('hidden', t !== tab);
+
+        const qa = document.getElementById(`qa-circle-${t}`);
+        if (qa) qa.classList.toggle('is-active', t === tab);
+
+        const bn = document.getElementById(`bnav-${t}`);
+        if (bn) {
+          if (t === tab) {
+            bn.classList.add('text-[#2B54EE]');
+            bn.classList.remove('text-[#64748B]');
+            bn.querySelector('span').style.fontWeight = '600';
+          } else {
+            bn.classList.remove('text-[#2B54EE]');
+            bn.classList.add('text-[#64748B]');
+            bn.querySelector('span').style.fontWeight = '500';
+          }
+        }
+      });
+
+      renderAll();
+    }
+
+    function renderAll() {
+      document.getElementById('header-location-text').textContent = `LIVE: ${formatRoomDisplay(currentRoomId)}`;
+      document.getElementById('more-location-preview').textContent = currentRoomId;
+      document.getElementById('more-wakelock-label').textContent = wakeLockActive ? 'Aktiv' : 'Aus';
+      updateConnectionUI();
+
+      renderPlayers();
+      renderMatch();
+      renderRotation();
+      renderStandings();
+      updateTimerDisplay();
+    }
+
+    function renderPlayers() {
+      const activeCount = getActivePlayers().length;
+      document.getElementById('active-players-count').textContent = `${activeCount} aktiv`;
+
+      const startBtn = document.getElementById('start-session-btn');
+      const startLabel = document.getElementById('start-session-label');
+      startBtn.disabled = activeCount < 4;
+
+      const hasRunningSession = state.matches.length > 0 || (state.currentMatch && state.currentMatch.status !== 'ready');
+      startLabel.textContent = hasRunningSession ? 'Zum Live-Match' : 'Session starten';
+
+      const grid = document.getElementById('players-grid');
+      if (state.players.length === 0) {
+        grid.innerHTML = `<p class="col-span-2 text-center text-xs text-[#64748B] py-4">Noch keine Spieler – oben hinzufügen</p>`;
+        return;
+      }
+      grid.innerHTML = state.players.map(p => {
+        const activeClasses = p.active
+          ? 'bg-white border-2 border-[#2B54EE] text-[#0B1B3D]'
+          : 'bg-[#F4F6FA] border border-[#E6ECF2] text-[#94A3B8] opacity-70';
+        const checkHtml = p.active
+          ? `<span class="w-5 h-5 rounded-full bg-[#2B54EE] text-white flex items-center justify-center shrink-0">
+               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+             </span>`
+          : `<span class="w-5 h-5 rounded-full border-2 border-[#CBD5E1] shrink-0"></span>`;
+
+        return `
+          <div onclick="togglePlayerActive('${p.id}')"
+            class="tap-btn cursor-pointer rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2 ${activeClasses}">
+            <div class="flex items-center gap-2 min-w-0">
+              ${checkHtml}
+              <span class="text-xs font-bold truncate">${escapeHtml(p.name)}</span>
+            </div>
+            <button onclick="deletePlayer(event, '${p.id}')" aria-label="Löschen"
+              class="w-6 h-6 rounded-full flex items-center justify-center text-[#94A3B8] hover:text-[#FF5A5F] hover:bg-[#FFF5F5] shrink-0">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMatch() {
+      const m = state.currentMatch;
+      const hasMatch = getActivePlayers().length >= 4 && m;
+
+      document.getElementById('min-players-notice').classList.toggle('hidden', !!hasMatch);
+      document.getElementById('card-live-match').classList.toggle('hidden', !hasMatch);
+
+      const benchCard = document.getElementById('card-bench-bar');
+
+      if (hasMatch) {
+        document.getElementById('live-round-title').textContent = `RUNDE ${m.round}`;
+        document.getElementById('score-a').textContent = m.scoreA;
+        document.getElementById('score-b').textContent = m.scoreB;
+        document.getElementById('team-a-names').textContent = m.teamA.map(getPlayerName).join(' & ');
+        document.getElementById('team-b-names').textContent = m.teamB.map(getPlayerName).join(' & ');
+
+        const isLive = m.status === 'live';
+        const isReady = m.status === 'ready';
+        const isFinished = m.status === 'finished';
+
+        // Bälle nur im Zustand "live" aktiv
+        document.getElementById('ball-btn-a').disabled = !isLive;
+        document.getElementById('ball-btn-b').disabled = !isLive;
+
+        // Pokal-Icons bei Sieg
+        document.getElementById('trophy-a').classList.toggle('hidden', !(isFinished && m.scoreA > m.scoreB));
+        document.getElementById('trophy-b').classList.toggle('hidden', !(isFinished && m.scoreB > m.scoreA));
+
+        // Steuerleisten umschalten
+        document.getElementById('controls-ready').classList.toggle('hidden', !isReady);
+        document.getElementById('controls-live').classList.toggle('hidden', !isLive);
+        document.getElementById('controls-finished').classList.toggle('hidden', !isFinished);
+
+        // Live-Controls: Undo & Pause/Play-Icon
+        document.getElementById('undo-btn-live').disabled = m.historyStack.length === 0;
+        const pauseIcon = document.getElementById('pause-timer-icon');
+        if (!m.timer.running) {
+          pauseIcon.innerHTML = `<polygon points="7,5 19,12 7,19" />`;
+        } else {
+          pauseIcon.innerHTML = `<rect x="6" y="5" width="4" height="14" rx="1.2" /><rect x="14" y="5" width="4" height="14" rx="1.2" />`;
+        }
+
+        // Matchball-Pill (ab 10 Punkten mit mind. 1 Punkt Vorsprung)
+        const mbPill = document.getElementById('matchball-pill');
+        const mbText = document.getElementById('matchball-text');
+        const mbA = isLive && m.scoreA >= TARGET_POINTS - 1 && (m.scoreA - m.scoreB) >= 1;
+        const mbB = isLive && m.scoreB >= TARGET_POINTS - 1 && (m.scoreB - m.scoreA) >= 1;
+
+        if (mbA) {
+          mbPill.classList.remove('hidden');
+          mbPill.classList.add('inline-flex');
+          mbPill.style.backgroundColor = '#EEF2FF';
+          mbPill.style.color = '#2B54EE';
+          mbText.textContent = 'Matchball A';
+        } else if (mbB) {
+          mbPill.classList.remove('hidden');
+          mbPill.classList.add('inline-flex');
+          mbPill.style.backgroundColor = '#FFF1F2';
+          mbPill.style.color = '#FF5A5F';
+          mbText.textContent = 'Matchball B';
+        } else {
+          mbPill.classList.add('hidden');
+          mbPill.classList.remove('inline-flex');
+        }
+
+        // Kompakte Pausen-Zeile (nur wenn > 4 Spieler aktiv)
+        if (m.bench && m.bench.length > 0) {
+          const stats = computeStats(state.matches);
+          const listStr = m.bench.map(pid => `${getPlayerName(pid)} (${(stats[pid]?.benchCount || 0) + 1})`).join(', ');
+          document.getElementById('bench-bar-text').textContent = `Pause: ${listStr}`;
+          benchCard.classList.remove('hidden');
+        } else {
+          benchCard.classList.add('hidden');
+        }
+      } else {
+        benchCard.classList.add('hidden');
+      }
+
+      // Kompakte Mini-Tabelle
+      const sorted = getSortedStandings();
+      const tbody = document.getElementById('mini-standings-body');
+      tbody.innerHTML = sorted.map((s, idx) => {
+        const pos = idx + 1;
+        const posHtml = pos === 1
+          ? `<span style="background:#D4A73A; color:#FFFFFF; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:999px;">1st</span>`
+          : `<span class="pl-1.5 font-semibold text-[#64748B]">${pos}</span>`;
+        const diffStr = s.diff > 0 ? `+${s.diff}` : `${s.diff}`;
+        return `
+          <tr>
+            <td class="py-2 pl-2 pr-1">${posHtml}</td>
+            <td class="py-2 px-2 font-semibold text-[#0B1B3D] truncate max-w-[115px]">${escapeHtml(s.name)}</td>
+            <td class="py-2 px-1.5 text-center text-[#0B1B3D]">${s.wins}/${s.losses}</td>
+            <td class="py-2 px-1.5 text-center text-[#64748B]">${diffStr}</td>
+            <td class="py-2 pl-1.5 pr-2.5 text-right font-bold text-[#0B1B3D]">${s.pointsFor}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function getSortedStandings() {
+      const stats = computeStats(state.matches);
+      return Object.values(stats).sort((a, b) => {
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        if (b.diff !== a.diff) return b.diff - a.diff;
+        return b.pointsFor - a.pointsFor;
+      });
+    }
+
+    function renderRotation() {
+      const previewEl = document.getElementById('rotation-preview-container');
+      const nextM = getNextMatchPreview();
+
+      if (!nextM) {
+        previewEl.innerHTML = `<p class="text-xs text-[#64748B]">Mind. 4 aktive Spieler nötig.</p>`;
+      } else {
+        previewEl.innerHTML = `
+          <div class="p-3.5 rounded-2xl bg-[#F4F6FA] space-y-1.5">
+            <span class="text-[11px] font-extrabold uppercase text-[#2B54EE]">Runde ${nextM.round}</span>
+            <p class="text-xs font-bold text-[#0B1B3D]">
+              ${nextM.teamA.map(getPlayerName).join(' & ')}
+              <span class="font-normal text-[#64748B] mx-1">vs</span>
+              ${nextM.teamB.map(getPlayerName).join(' & ')}
+            </p>
+            ${nextM.bench.length > 0 ? `<p class="text-[11px] text-[#64748B]">Pause: ${nextM.bench.map(getPlayerName).join(', ')}</p>` : ''}
+          </div>
+        `;
+      }
+
+      document.getElementById('history-count-label').textContent = `${state.matches.length}`;
+      const histEl = document.getElementById('rotation-history-container');
+
+      if (state.matches.length === 0) {
+        histEl.innerHTML = `<p class="text-xs text-[#64748B] text-center py-3">Noch keine Runden gespielt.</p>`;
+      } else {
+        histEl.innerHTML = [...state.matches].reverse().map(m => {
+          const aWon = m.scoreA > m.scoreB;
+          return `
+            <div class="p-3 rounded-2xl bg-[#F4F6FA] flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <span class="text-[10px] font-bold uppercase text-[#64748B]">R${m.round}</span>
+                <p class="text-xs truncate ${aWon ? 'font-bold text-[#2B54EE]' : 'font-medium text-[#0B1B3D]'}">
+                  ${m.teamA.map(getPlayerName).join(' & ')}
+                </p>
+                <p class="text-xs truncate ${!aWon ? 'font-bold text-[#FF5A5F]' : 'font-medium text-[#0B1B3D]'}">
+                  ${m.teamB.map(getPlayerName).join(' & ')}
+                </p>
+              </div>
+              <div class="text-right font-extrabold text-sm tabular-nums shrink-0">
+                <div class="${aWon ? 'text-[#2B54EE]' : 'text-[#64748B]'}">${m.scoreA}</div>
+                <div class="${!aWon ? 'text-[#FF5A5F]' : 'text-[#64748B]'}">${m.scoreB}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderStandings() {
+      document.getElementById('full-standings-sub').textContent = `${state.matches.length} Runden`;
+      const sorted = getSortedStandings();
+      const tbody = document.getElementById('full-standings-body');
+
+      tbody.innerHTML = sorted.map((s, idx) => {
+        const pos = idx + 1;
+        const posHtml = pos === 1
+          ? `<span style="background:#D4A73A; color:#FFFFFF; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:999px;">1st</span>`
+          : `<span class="pl-1.5 font-semibold text-[#64748B]">${pos}</span>`;
+        const diffStr = s.diff > 0 ? `+${s.diff}` : `${s.diff}`;
+        return `
+          <tr>
+            <td class="py-2.5 pl-2 pr-1">${posHtml}</td>
+            <td class="py-2.5 px-1.5 font-semibold text-[#0B1B3D] truncate max-w-[100px]">${escapeHtml(s.name)}</td>
+            <td class="py-2.5 px-1.5 text-center text-[#0B1B3D]">${s.wins}/${s.losses}</td>
+            <td class="py-2.5 px-1.5 text-center text-[#64748B]">${diffStr}</td>
+            <td class="py-2.5 px-1.5 text-center text-[#64748B]">${s.benchCount}</td>
+            <td class="py-2.5 pl-1.5 pr-2.5 text-right font-bold text-[#0B1B3D]">${s.pointsFor}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ---------------------------------------------------------
+    // RAUM-WECHSEL, LINK TEILEN, WAKE LOCK, RESET & JSON BACKUP
+    // ---------------------------------------------------------
+    function openRoomModal() {
+      document.getElementById('room-modal-input').value = currentRoomId;
+      document.getElementById('room-modal').classList.remove('hidden');
+    }
+
+    function closeRoomModal() {
+      document.getElementById('room-modal').classList.add('hidden');
+    }
+
+    function saveRoomModal() {
+      const val = document.getElementById('room-modal-input').value;
+      const nextRoom = sanitizeRoomId(val);
+      closeRoomModal();
+      if (nextRoom !== currentRoomId) {
+        connectToRoom(nextRoom);
+        showToast(`Raum gewechselt: ${nextRoom}`);
+      }
+    }
+
+    function shareRoomLink() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', currentRoomId);
+      const shareUrl = url.toString();
+
+      const temp = document.createElement('textarea');
+      temp.value = shareUrl;
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showToast('Raum-Link kopiert!');
+      } catch (e) {
+        showToast('Link konnte nicht kopiert werden.');
+      }
+      document.body.removeChild(temp);
+    }
+
+    async function toggleWakeLock() {
+      const dot = document.getElementById('wakelock-dot');
+      if (!('wakeLock' in navigator)) {
+        showToast('Wake Lock nicht unterstützt.');
+        return;
+      }
+      try {
+        if (!wakeLockActive) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLockActive = true;
+          dot.style.backgroundColor = '#D8FF00';
+          showToast('Display bleibt an.');
+          wakeLock.addEventListener('release', () => {
+            wakeLockActive = false;
+            dot.style.backgroundColor = '#FF5A5F';
+            renderAll();
+          });
+        } else if (wakeLock) {
+          await wakeLock.release();
+          wakeLock = null;
+          wakeLockActive = false;
+          dot.style.backgroundColor = '#FF5A5F';
+          showToast('Wake Lock aus.');
+        }
+        renderAll();
+      } catch (e) {
+        showToast('Wake Lock fehlgeschlagen.');
+      }
+    }
+
+    function resetSessionPoints() {
+      state.matches = [];
+      state.previewSeed = 0;
+      state.currentMatch = null;
+      saveState();
+      switchTab('players');
+      showToast('Session zurückgesetzt.');
+    }
+
+    function exportBackupJSON() {
+      const ta = document.getElementById('json-backup-input');
+      ta.value = JSON.stringify(state);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Backup kopiert.');
+      } catch (e) {
+        showToast('JSON markiert – bitte kopieren.');
+      }
+    }
+
+    function importBackupJSON() {
+      const raw = document.getElementById('json-backup-input').value.trim();
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.players) || !Array.isArray(parsed.matches)) throw new Error();
+        state = normalizeState(parsed);
+        saveState();
+        renderAll();
+        showToast('Backup geladen & synchronisiert.');
+      } catch (e) {
+        showToast('Ungültiges JSON.');
+      }
+    }
+
+    function showToast(msg) {
+      document.getElementById('toast-text').textContent = msg;
+      document.getElementById('toast-box').classList.remove('hidden');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(hideToast, 2400);
+    }
+
+    function hideToast() {
+      document.getElementById('toast-box').classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
