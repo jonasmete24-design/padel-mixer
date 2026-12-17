@@ -302,6 +302,8 @@
       background-image: none !important;
       display: block;
       width: 100%;
+      max-width: 100%;
+      min-width: 0;
       height: 40px;
       line-height: 38px;
       padding: 0 32px 0 12px;
@@ -309,6 +311,24 @@
     }
     select.glass-select::-ms-expand {
       display: none;
+    }
+
+    /* iOS Safari Fix: Date-Input ohne Überbreite/Überschneidung */
+    input[type="date"].glass-date {
+      -webkit-appearance: none;
+      appearance: none;
+      display: flex;
+      align-items: center;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      height: 40px;
+      padding: 0 12px;
+      margin: 0;
+      text-align: left;
+    }
+    input[type="date"].glass-date::-webkit-date-and-time-value {
+      text-align: left;
     }
 
     /* Einheitliche Disabled-Optik für Platzkosten-Aktionen (PayPal, QR-Code, Teilen) */
@@ -1171,15 +1191,18 @@
           </div>
 
           <div class="pt-card p-4 space-y-2.5">
-            <button type="button" onclick="togglePlayedRoundsAccordion()" class="w-full flex items-center justify-between text-left">
-              <div class="flex items-center gap-2">
-                <span class="text-xs font-extrabold uppercase tracking-wider text-[#0B1B3D]">GESPIELTE RUNDEN</span>
-                <span id="history-count-label" class="glass-subpanel px-2.5 py-0.5 rounded-full text-[#475569] text-[11px] font-extrabold tabular-nums">0</span>
-              </div>
-              <span id="played-rounds-chevron" class="accordion-chevron text-[#5B6B86] inline-flex items-center">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-              </span>
-            </button>
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" onclick="togglePlayedRoundsAccordion()" class="flex-1 flex items-center justify-between text-left min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-[#0B1B3D]">GESPIELTE RUNDEN</span>
+                  <span id="history-count-label" class="glass-subpanel px-2.5 py-0.5 rounded-full text-[#475569] text-[11px] font-extrabold tabular-nums">0</span>
+                </div>
+                <span id="played-rounds-chevron" class="accordion-chevron text-[#5B6B86] inline-flex items-center mr-1">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </span>
+              </button>
+              <button type="button" onclick="openRetroModal('match', 'session')" class="tap-btn glass-btn-soft px-2.5 py-1 rounded-full text-[#2B54EE] text-[11px] font-extrabold shrink-0">+ Match</button>
+            </div>
             <div id="rotation-history-container" class="hidden space-y-2 pt-1"></div>
           </div>
 
@@ -1217,9 +1240,12 @@
 
         <div id="standings-session-panel" class="space-y-3.5">
           <div class="pt-card p-4 space-y-3">
-            <div class="flex items-center justify-between">
-              <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#0B1B3D]">SESSION-TABELLE</h2>
-              <span id="full-standings-sub" class="text-[11px] font-bold text-[#5B6B86]">0 Runden</span>
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#0B1B3D]">SESSION-TABELLE</h2>
+                <span id="full-standings-sub" class="text-[11px] font-bold text-[#5B6B86]">0 Runden</span>
+              </div>
+              <button type="button" onclick="openRetroModal('match', 'session')" class="tap-btn glass-btn-soft px-3 py-1 rounded-full text-[#2B54EE] text-[11px] font-extrabold shrink-0">+ Match</button>
             </div>
             <div class="overflow-x-auto rounded-2xl glass-subpanel p-1">
               <table class="w-full text-left border-collapse text-xs tabular-nums">
@@ -1268,9 +1294,12 @@
           </div>
 
           <div class="pt-card p-4 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#0B1B3D]">ARCHIV</h2>
-              <span id="archive-count-label" class="glass-subpanel px-2.5 py-0.5 rounded-full text-[#5B6B86] text-[11px] font-extrabold tabular-nums">0</span>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#0B1B3D]">ARCHIV</h2>
+                <span id="archive-count-label" class="glass-subpanel px-2.5 py-0.5 rounded-full text-[#5B6B86] text-[11px] font-extrabold tabular-nums">0</span>
+              </div>
+              <button type="button" onclick="openRetroModal('session')" class="tap-btn glass-pill-blue px-3 py-1 rounded-full text-[11px] font-extrabold shrink-0">+ Session</button>
             </div>
             <div id="archive-list-container" class="space-y-2"></div>
           </div>
@@ -1520,6 +1549,135 @@
     </div>
   </div>
 
+  <!-- Nachträglich Match / Session hinzufügen Modal -->
+  <div id="retro-modal" onclick="if (event.target === this) closeRetroModal()" class="pt-modal-backdrop hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="liquid-modal-sheet w-full max-w-[438px] max-h-[90vh] rounded-t-[30px] sm:rounded-[28px] flex flex-col overflow-hidden">
+      <div class="shrink-0 px-5 pt-4 pb-3 space-y-3 border-b border-white/70">
+        <div class="sheet-grabber sm:hidden !mb-0"></div>
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold uppercase tracking-wide text-[#0B1B3D]">NACHTRÄGLICH HINZUFÜGEN</h3>
+            <p id="retro-modal-sub" class="text-[11px] font-semibold text-[#5B6B86]">Match oder komplette Session eintragen</p>
+          </div>
+          <button type="button" onclick="closeRetroModal()" aria-label="Schließen" class="icon-circle-btn !w-8 !h-8 text-[#5B6B86]">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="glass-track grid grid-cols-2 gap-1.5 p-1 rounded-full">
+          <button id="retro-tab-match" type="button" onclick="setRetroMode('match')" class="tap-btn h-8 rounded-full text-xs font-extrabold glass-pill-blue">Einzelnes Match</button>
+          <button id="retro-tab-session" type="button" onclick="setRetroMode('session')" class="tap-btn h-8 rounded-full text-xs font-bold text-[#5B6B86]">Ganze Session</button>
+        </div>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto px-5 py-3.5 space-y-3.5">
+        <!-- Ziel-Auswahl (nur im Einzelmatch-Modus) -->
+        <div id="retro-match-target-wrap" class="space-y-1">
+          <label for="retro-target-select" class="block text-[10.5px] font-extrabold uppercase tracking-wide text-[#5B6B86]">Ziel-Session</label>
+          <div class="relative h-10 min-w-0">
+            <select id="retro-target-select" onchange="retroDraft.target=this.value;updateRetroButtons();" aria-label="Ziel-Session" class="glass-input glass-select rounded-xl text-xs font-bold"></select>
+            <svg class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#5B6B86]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+        </div>
+
+        <!-- Session-Datum & Spielmodus (nur im Ganze-Session-Modus) -->
+        <div id="retro-session-meta-wrap" class="hidden space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="flex flex-col gap-1 min-w-0">
+              <label for="retro-session-date" class="block text-[10.5px] font-extrabold uppercase tracking-wide text-[#5B6B86] leading-none">Datum der Session</label>
+              <input id="retro-session-date" type="date" aria-label="Datum der Session" oninput="retroDraft.sessionDate=this.value;updateRetroButtons();" class="glass-input glass-date rounded-xl text-xs font-bold" />
+            </div>
+            <div class="flex flex-col gap-1 min-w-0">
+              <span class="block text-[10.5px] font-extrabold uppercase tracking-wide text-[#5B6B86] leading-none">Spielmodus</span>
+              <div class="glass-track grid grid-cols-2 gap-1 p-1 rounded-full h-10 items-center">
+                <button id="retro-mode-mix" type="button" onclick="setRetroSessionMode('mix')" class="tap-btn h-8 rounded-full text-xs font-extrabold glass-pill-blue">Mix</button>
+                <button id="retro-mode-bo3" type="button" onclick="setRetroSessionMode('bo3')" class="tap-btn h-8 rounded-full text-xs font-bold text-[#5B6B86]">Best of 3</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Team A & Team B Slots -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[10.5px] font-extrabold uppercase tracking-wide text-[#5B6B86]">Teams (2 vs. 2)</span>
+            <button type="button" onclick="clearRetroTeams()" class="text-[11px] font-extrabold text-[#5B6B86] hover:text-[#2B54EE]">Teams leeren</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div id="retro-team-a-box" onclick="setRetroActiveTeam('A')" class="cursor-pointer glass-subpanel rounded-2xl p-2.5 space-y-1.5 border transition-all">
+              <div class="flex items-center justify-between">
+                <span class="glass-pill-blue text-[10px] font-extrabold px-2 py-0.5 rounded-full">Team A</span>
+                <span id="retro-team-a-count" class="text-[10px] font-extrabold text-[#5B6B86] tabular-nums">0/2</span>
+              </div>
+              <div id="retro-team-a-slots" class="space-y-1 min-h-[46px]"></div>
+            </div>
+            <div id="retro-team-b-box" onclick="setRetroActiveTeam('B')" class="cursor-pointer glass-subpanel rounded-2xl p-2.5 space-y-1.5 border transition-all">
+              <div class="flex items-center justify-between">
+                <span class="glass-pill-coral text-[10px] font-extrabold px-2 py-0.5 rounded-full">Team B</span>
+                <span id="retro-team-b-count" class="text-[10px] font-extrabold text-[#5B6B86] tabular-nums">0/2</span>
+              </div>
+              <div id="retro-team-b-slots" class="space-y-1 min-h-[46px]"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Schnellauswahl Spieler-Chips + neuer Spieler -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span id="retro-picker-hint" class="text-[10.5px] font-extrabold uppercase tracking-wide text-[#5B6B86]">Tippe Spieler für Team A</span>
+          </div>
+          <div id="retro-players-chips" class="flex flex-wrap gap-1.5"></div>
+          <form onsubmit="handleAddRetroPlayer(event)" class="flex gap-1.5 pt-0.5">
+            <input id="retro-new-player-input" type="text" maxlength="16" placeholder="+ Anderen / neuen Spieler..." aria-label="Neuen Spieler hinzufügen" class="glass-input flex-1 h-9 px-3.5 rounded-full text-xs font-bold" />
+            <button type="submit" class="tap-btn glass-btn-soft px-3.5 h-9 rounded-full text-xs font-extrabold text-[#0B1B3D] shrink-0">+ Add</button>
+          </form>
+        </div>
+
+        <!-- Ergebnis-Eingabe -->
+        <div class="grid grid-cols-2 gap-2.5 text-center">
+          <div class="glass-subpanel rounded-2xl p-2.5 space-y-1.5">
+            <div class="text-[10.5px] font-extrabold uppercase text-[#2B54EE]">Punkte Team A</div>
+            <input id="retro-score-a" type="number" min="0" max="99" value="0" aria-label="Punkte Team A" oninput="updateRetroButtons()" class="glass-input w-full h-11 text-center rounded-xl text-xl font-black tabular-nums" />
+            <div class="flex justify-center gap-1.5">
+              <button type="button" onclick="adjustRetroScore('A', -1)" class="tap-btn glass-btn-soft px-2.5 py-1 rounded-full text-xs font-extrabold">−</button>
+              <button type="button" onclick="adjustRetroScore('A', 1)" class="tap-btn glass-btn-soft px-2.5 py-1 rounded-full text-xs font-extrabold">+</button>
+              <button type="button" onclick="setRetroScore('A', 11)" class="tap-btn px-2.5 py-1 rounded-full bg-[#2B54EE]/15 text-[#2B54EE] text-xs font-extrabold">11</button>
+            </div>
+          </div>
+          <div class="glass-subpanel rounded-2xl p-2.5 space-y-1.5">
+            <div class="text-[10.5px] font-extrabold uppercase text-[#E11D48]">Punkte Team B</div>
+            <input id="retro-score-b" type="number" min="0" max="99" value="0" aria-label="Punkte Team B" oninput="updateRetroButtons()" class="glass-input w-full h-11 text-center rounded-xl text-xl font-black tabular-nums" />
+            <div class="flex justify-center gap-1.5">
+              <button type="button" onclick="adjustRetroScore('B', -1)" class="tap-btn glass-btn-soft px-2.5 py-1 rounded-full text-xs font-extrabold">−</button>
+              <button type="button" onclick="adjustRetroScore('B', 1)" class="tap-btn glass-btn-soft px-2.5 py-1 rounded-full text-xs font-extrabold">+</button>
+              <button type="button" onclick="setRetroScore('B', 11)" class="tap-btn px-2.5 py-1 rounded-full bg-[#FFF1F2] text-[#E11D48] text-xs font-extrabold">11</button>
+            </div>
+          </div>
+        </div>
+
+        <p id="retro-validation-hint" class="text-[11px] font-semibold text-[#5B6B86] text-center"></p>
+
+        <!-- Session-Match-Liste (nur im Ganze-Session-Modus) -->
+        <div id="retro-session-queue-wrap" class="hidden space-y-2.5">
+          <button id="retro-add-to-session-btn" type="button" onclick="addDraftMatchToRetroSession()" disabled class="billing-action-btn tap-btn w-full h-10 rounded-full bg-[#2B54EE]/12 border border-white/85 text-[#2B54EE] text-xs font-extrabold">
+            + Match zur Session hinzufügen
+          </button>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10.5px] font-extrabold uppercase tracking-wide text-[#5B6B86]">Matches in dieser Session</span>
+              <span id="retro-session-queue-count" class="glass-subpanel px-2 py-0.5 rounded-full text-[10.5px] font-extrabold text-[#5B6B86] tabular-nums">0</span>
+            </div>
+            <div id="retro-session-queue-list" class="space-y-1.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="shrink-0 px-5 pt-3 border-t border-white/70 flex gap-2" style="padding-bottom:calc(18px + var(--sab));">
+        <button type="button" onclick="closeRetroModal()" class="tap-btn glass-btn-soft flex-1 h-10 rounded-full text-xs font-extrabold text-[#5B6B86]">Abbrechen</button>
+        <button id="retro-save-btn" type="button" onclick="saveRetroModal()" disabled class="billing-action-btn tap-btn glass-pill-blue flex-1 h-10 rounded-full text-xs font-extrabold">Match speichern</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Ewige Tabelle bearbeiten Modal -->
   <div id="edit-alltime-modal" onclick="if (event.target === this) closeEditAllTimeModal()" class="pt-modal-backdrop hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="liquid-modal-sheet w-full max-w-[438px] max-h-[86vh] rounded-t-[30px] sm:rounded-[28px] flex flex-col overflow-hidden">
@@ -1558,14 +1716,14 @@
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
-      <div class="grid grid-cols-2 gap-2.5 items-end">
-        <div class="flex flex-col gap-1">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+        <div class="flex flex-col gap-1 min-w-0">
           <label for="event-date-input" class="block text-[10.5px] font-extrabold uppercase tracking-wide text-[#5B6B86] leading-none">Datum</label>
-          <input id="event-date-input" type="date" aria-label="Datum" class="glass-input block w-full h-10 px-3 m-0 rounded-xl text-xs font-bold" />
+          <input id="event-date-input" type="date" aria-label="Datum" class="glass-input glass-date rounded-xl text-xs font-bold" />
         </div>
-        <div class="flex flex-col gap-1">
+        <div class="flex flex-col gap-1 min-w-0">
           <label for="event-time-input" class="block text-[10.5px] font-extrabold uppercase tracking-wide text-[#5B6B86] leading-none">Uhrzeit</label>
-          <div class="relative h-10">
+          <div class="relative h-10 min-w-0">
             <select id="event-time-input" aria-label="Uhrzeit" class="glass-input glass-select rounded-xl text-xs font-bold"></select>
             <svg class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#5B6B86]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </div>
@@ -1890,6 +2048,7 @@
 
     let activeTab = 'match', standingsViewMode = 'session', playedRoundsExpanded = false;
     let expandedArchiveId = null, editingMatchContext = null, editAllTimeDraft = [];
+    let retroDraft = { mode: 'match', target: 'session', sessionDate: '', sessionMode: 'mix', activeTeam: 'A', teamA: [], teamB: [], extraPlayers: [], sessionMatches: [] };
     let activeBillingEventId = null, billingQrVisible = false, lastRecapArchiveId = null;
     let selectedEventDuration = 90, selectedEventLocation = 'P3 Padel';
     let autoSessionInterval = null;
@@ -2364,6 +2523,7 @@
         duration: Number(e.duration)||90,
         location: e.location==='Hanse Padel'?'Hanse Padel':'P3 Padel',
         createdBy: String(e.createdBy||''),
+        createdAt: Number(e.createdAt)||0,
         responses: toArray(e.responses).filter(r=>r&&r.name).map(r=>({
           name: String(r.name).trim(),
           status: r.status==='no'?'no':'yes',
@@ -3556,6 +3716,448 @@
     }
 
     /* =========================================================================
+     * NACHTRÄGLICH MATCHES & GANZE SESSIONS HINZUFÜGEN
+     * ========================================================================= */
+    function getRetroKnownPlayers() {
+      const map = new Map();
+      const add = n => {
+        const clean = String(n || '').trim();
+        const k = normalizePlayerKey(clean);
+        if (clean && k && !map.has(k)) map.set(k, clean);
+      };
+      (state.players || []).forEach(p => add(p?.name));
+      (state.matches || []).forEach(m => { (m.teamA||[]).forEach(add); (m.teamB||[]).forEach(add); (m.bench||[]).forEach(add); });
+      (state.archive || []).forEach(a => (a.matches||[]).forEach(m => { (m.teamA||[]).forEach(add); (m.teamB||[]).forEach(add); (m.bench||[]).forEach(add); }));
+      Object.values(state.allTimeAdjustments || {}).forEach(adj => add(adj?.name));
+      (state.events || []).forEach(ev => (ev.responses||[]).forEach(r => add(r?.name)));
+      if (currentAccount?.name) add(currentAccount.name);
+      (retroDraft.extraPlayers || []).forEach(add);
+      return [...map.values()].sort((a, b) => a.localeCompare(b, 'de'));
+    }
+
+    function getTodayIsoDate() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function parseIsoDateLocal(iso) {
+      const parts = String(iso || '').split('-').map(Number);
+      if (parts.length === 3 && parts[0] > 1990 && parts[1] >= 1 && parts[1] <= 12 && parts[2] >= 1 && parts[2] <= 31) {
+        return new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
+      }
+      return new Date();
+    }
+
+    function openRetroModal(mode = 'match', target = 'session') {
+      if (!requireLoggedIn()) return;
+      const todayIso = getTodayIsoDate();
+      const normTarget = (target && target !== 'session')
+        ? (String(target).startsWith('arch:') ? String(target) : `arch:${target}`)
+        : 'session';
+      retroDraft = {
+        mode: mode === 'session' ? 'session' : 'match',
+        target: normTarget,
+        sessionDate: todayIso,
+        sessionMode: state.gameMode === 'bo3' ? 'bo3' : 'mix',
+        activeTeam: 'A',
+        teamA: [],
+        teamB: [],
+        extraPlayers: [],
+        sessionMatches: []
+      };
+      const dateInp = document.getElementById('retro-session-date');
+      if (dateInp) dateInp.value = todayIso;
+      const sa = document.getElementById('retro-score-a');
+      const sb = document.getElementById('retro-score-b');
+      if (sa) sa.value = '0';
+      if (sb) sb.value = '0';
+      const np = document.getElementById('retro-new-player-input');
+      if (np) np.value = '';
+      renderRetroModal();
+      openModalAnimated('retro-modal');
+    }
+
+    function closeRetroModal() {
+      closeModalAnimated('retro-modal');
+    }
+
+    function setRetroMode(mode) {
+      retroDraft.mode = mode === 'session' ? 'session' : 'match';
+      renderRetroModal();
+    }
+
+    function setRetroSessionMode(m) {
+      retroDraft.sessionMode = m === 'bo3' ? 'bo3' : 'mix';
+      renderRetroModal();
+    }
+
+    function setRetroActiveTeam(team) {
+      retroDraft.activeTeam = team === 'B' ? 'B' : 'A';
+      renderRetroModal();
+    }
+
+    function clearRetroTeams() {
+      retroDraft.teamA = [];
+      retroDraft.teamB = [];
+      retroDraft.activeTeam = 'A';
+      renderRetroModal();
+    }
+
+    function toggleRetroPlayer(name) {
+      const clean = String(name || '').trim();
+      const key = normalizePlayerKey(clean);
+      if (!key) return;
+      const idxA = retroDraft.teamA.findIndex(n => normalizePlayerKey(n) === key);
+      if (idxA >= 0) {
+        retroDraft.teamA.splice(idxA, 1);
+        retroDraft.activeTeam = 'A';
+        renderRetroModal();
+        return;
+      }
+      const idxB = retroDraft.teamB.findIndex(n => normalizePlayerKey(n) === key);
+      if (idxB >= 0) {
+        retroDraft.teamB.splice(idxB, 1);
+        retroDraft.activeTeam = 'B';
+        renderRetroModal();
+        return;
+      }
+      if (retroDraft.activeTeam === 'A') {
+        if (retroDraft.teamA.length < 2) {
+          retroDraft.teamA.push(clean);
+          if (retroDraft.teamA.length === 2 && retroDraft.teamB.length < 2) retroDraft.activeTeam = 'B';
+        } else if (retroDraft.teamB.length < 2) {
+          retroDraft.teamB.push(clean);
+          retroDraft.activeTeam = 'B';
+        } else {
+          showToast('Beide Teams sind voll (2 vs. 2).');
+          return;
+        }
+      } else {
+        if (retroDraft.teamB.length < 2) {
+          retroDraft.teamB.push(clean);
+          if (retroDraft.teamB.length === 2 && retroDraft.teamA.length < 2) retroDraft.activeTeam = 'A';
+        } else if (retroDraft.teamA.length < 2) {
+          retroDraft.teamA.push(clean);
+          retroDraft.activeTeam = 'A';
+        } else {
+          showToast('Beide Teams sind voll (2 vs. 2).');
+          return;
+        }
+      }
+      renderRetroModal();
+    }
+
+    function removeRetroTeamPlayer(team, name, ev) {
+      if (ev) ev.stopPropagation();
+      const key = normalizePlayerKey(name);
+      if (team === 'A') {
+        retroDraft.teamA = retroDraft.teamA.filter(n => normalizePlayerKey(n) !== key);
+        retroDraft.activeTeam = 'A';
+      } else {
+        retroDraft.teamB = retroDraft.teamB.filter(n => normalizePlayerKey(n) !== key);
+        retroDraft.activeTeam = 'B';
+      }
+      renderRetroModal();
+    }
+
+    function handleAddRetroPlayer(e) {
+      e.preventDefault();
+      const inp = document.getElementById('retro-new-player-input');
+      const clean = String(inp?.value || '').trim();
+      if (clean.length < 2) return showToast('Bitte mindestens 2 Zeichen eingeben.');
+      const key = normalizePlayerKey(clean);
+      const existing = getRetroKnownPlayers().find(n => normalizePlayerKey(n) === key);
+      const finalName = existing || clean;
+      if (!existing) retroDraft.extraPlayers.push(finalName);
+      if (inp) inp.value = '';
+      toggleRetroPlayer(finalName);
+    }
+
+    function adjustRetroScore(team, delta) {
+      triggerHaptic('point', false);
+      const el = document.getElementById(team === 'A' ? 'retro-score-a' : 'retro-score-b');
+      if (!el) return;
+      el.value = String(Math.max(0, Math.min(99, (parseInt(el.value, 10) || 0) + delta)));
+      updateRetroButtons();
+    }
+
+    function setRetroScore(team, val) {
+      triggerHaptic('point', false);
+      const el = document.getElementById(team === 'A' ? 'retro-score-a' : 'retro-score-b');
+      if (!el) return;
+      el.value = String(Math.max(0, Math.min(99, val)));
+      updateRetroButtons();
+    }
+
+    function getCurrentRetroMatchDraft() {
+      const scoreA = Math.max(0, Math.min(99, parseInt(document.getElementById('retro-score-a')?.value, 10) || 0));
+      const scoreB = Math.max(0, Math.min(99, parseInt(document.getElementById('retro-score-b')?.value, 10) || 0));
+      const validTeams = retroDraft.teamA.length === 2 && retroDraft.teamB.length === 2;
+      const validScore = scoreA !== scoreB && (scoreA > 0 || scoreB > 0);
+      return {
+        teamA: [...retroDraft.teamA],
+        teamB: [...retroDraft.teamB],
+        scoreA,
+        scoreB,
+        validTeams,
+        validScore,
+        valid: validTeams && validScore
+      };
+    }
+
+    function updateRetroButtons() {
+      const isSession = retroDraft.mode === 'session';
+      const cur = getCurrentRetroMatchDraft();
+      const hintEl = document.getElementById('retro-validation-hint');
+      const addBtn = document.getElementById('retro-add-to-session-btn');
+      const saveBtn = document.getElementById('retro-save-btn');
+
+      if (addBtn) addBtn.disabled = !cur.valid;
+
+      if (!isSession) {
+        if (hintEl) {
+          if (!cur.validTeams) hintEl.textContent = 'Wähle je 2 Spieler für Team A und Team B.';
+          else if (!cur.validScore) hintEl.textContent = 'Bitte ein gültiges Ergebnis ohne Unentschieden eingeben.';
+          else hintEl.textContent = '';
+        }
+        if (saveBtn) {
+          saveBtn.textContent = 'Match speichern';
+          saveBtn.disabled = !cur.valid;
+        }
+      } else {
+        const queued = retroDraft.sessionMatches.length;
+        const total = queued + (cur.valid ? 1 : 0);
+        const hasDate = Boolean(document.getElementById('retro-session-date')?.value);
+        if (hintEl) {
+          if (queued === 0 && !cur.validTeams) hintEl.textContent = 'Wähle 2 vs. 2 Spieler & Ergebnis für das erste Match.';
+          else if (queued === 0 && !cur.validScore) hintEl.textContent = 'Gültiges Ergebnis eingeben, dann zur Session hinzufügen oder speichern.';
+          else if (queued > 0 && cur.valid) hintEl.textContent = 'Das aktuelle Match wird beim Speichern automatisch mit übernommen.';
+          else hintEl.textContent = '';
+        }
+        if (saveBtn) {
+          saveBtn.textContent = total > 0 ? `Session speichern (${total})` : 'Session speichern';
+          saveBtn.disabled = total === 0 || !hasDate;
+        }
+      }
+    }
+
+    function addDraftMatchToRetroSession() {
+      const cur = getCurrentRetroMatchDraft();
+      if (!cur.valid) return;
+      retroDraft.sessionMatches.push({
+        teamA: cur.teamA,
+        teamB: cur.teamB,
+        scoreA: cur.scoreA,
+        scoreB: cur.scoreB
+      });
+      const sa = document.getElementById('retro-score-a');
+      const sb = document.getElementById('retro-score-b');
+      if (sa) sa.value = '0';
+      if (sb) sb.value = '0';
+      if (retroDraft.sessionMode === 'mix') {
+        retroDraft.teamA = [];
+        retroDraft.teamB = [];
+        retroDraft.activeTeam = 'A';
+      }
+      renderRetroModal();
+      showToast(`Match ${retroDraft.sessionMatches.length} zur Session hinzugefügt`);
+    }
+
+    function removeRetroDraftMatch(idx) {
+      retroDraft.sessionMatches.splice(idx, 1);
+      renderRetroModal();
+    }
+
+    function renderRetroModal() {
+      const isSession = retroDraft.mode === 'session';
+      document.getElementById('retro-tab-match').className = `tap-btn h-8 rounded-full text-xs ${!isSession ? 'font-extrabold glass-pill-blue' : 'font-bold text-[#5B6B86]'}`;
+      document.getElementById('retro-tab-session').className = `tap-btn h-8 rounded-full text-xs ${isSession ? 'font-extrabold glass-pill-blue' : 'font-bold text-[#5B6B86]'}`;
+      document.getElementById('retro-match-target-wrap')?.classList.toggle('hidden', isSession);
+      document.getElementById('retro-session-meta-wrap')?.classList.toggle('hidden', !isSession);
+      document.getElementById('retro-session-queue-wrap')?.classList.toggle('hidden', !isSession);
+
+      const subEl = document.getElementById('retro-modal-sub');
+      if (subEl) {
+        subEl.textContent = isSession
+          ? 'Mehrere Matches als neue Archiv-Session eintragen'
+          : 'Einzelnes Match in aktuelle Session oder Archiv eintragen';
+      }
+
+      if (!isSession) {
+        const sel = document.getElementById('retro-target-select');
+        if (sel) {
+          const opts = [`<option value="session">Aktuelle Session (${state.matches.length} ${state.matches.length === 1 ? 'Match' : 'Matches'})</option>`];
+          [...(state.archive || [])].reverse().forEach(a => {
+            const cnt = (a.matches || []).length;
+            opts.push(`<option value="arch:${escapeHtml(a.id)}">Archiv · ${escapeHtml(a.date || 'Session')} (${cnt} ${cnt === 1 ? 'Match' : 'Matches'})</option>`);
+          });
+          sel.innerHTML = opts.join('');
+          const exists = [...sel.options].some(o => o.value === retroDraft.target);
+          if (!exists) retroDraft.target = 'session';
+          sel.value = retroDraft.target;
+        }
+      } else {
+        const isBo3 = retroDraft.sessionMode === 'bo3';
+        document.getElementById('retro-mode-mix').className = `tap-btn h-8 rounded-full text-xs ${!isBo3 ? 'font-extrabold glass-pill-blue' : 'font-bold text-[#5B6B86]'}`;
+        document.getElementById('retro-mode-bo3').className = `tap-btn h-8 rounded-full text-xs ${isBo3 ? 'font-extrabold glass-pill-blue' : 'font-bold text-[#5B6B86]'}`;
+      }
+
+      const boxA = document.getElementById('retro-team-a-box');
+      const boxB = document.getElementById('retro-team-b-box');
+      if (boxA) boxA.className = `cursor-pointer glass-subpanel rounded-2xl p-2.5 space-y-1.5 border transition-all ${retroDraft.activeTeam === 'A' ? 'border-[#2B54EE] ring-2 ring-[#2B54EE]/20' : 'border-white/80'}`;
+      if (boxB) boxB.className = `cursor-pointer glass-subpanel rounded-2xl p-2.5 space-y-1.5 border transition-all ${retroDraft.activeTeam === 'B' ? 'border-[#FF5A5F] ring-2 ring-[#FF5A5F]/20' : 'border-white/80'}`;
+
+      document.getElementById('retro-team-a-count').textContent = `${retroDraft.teamA.length}/2`;
+      document.getElementById('retro-team-b-count').textContent = `${retroDraft.teamB.length}/2`;
+
+      const renderSlots = (team, arr) => {
+        const pillCls = team === 'A'
+          ? 'bg-[#2B54EE]/12 text-[#2B54EE] border border-white/80'
+          : 'bg-[#FFF1F2]/90 text-[#E11D48] border border-[#FECDD3]';
+        return [0, 1].map(idx => {
+          const name = arr[idx];
+          if (!name) {
+            return `<div class="h-6 px-2 rounded-lg border border-dashed border-[#94A3B8]/40 text-[10.5px] font-semibold text-[#8494AE] flex items-center">Spieler ${idx + 1}</div>`;
+          }
+          return `<div class="h-6 px-2 rounded-lg ${pillCls} text-[11px] font-extrabold flex items-center justify-between gap-1"><span class="truncate">${escapeHtml(name)}</span><button type="button" data-team="${team}" data-player="${escapeHtml(name)}" onclick="removeRetroTeamPlayer(this.dataset.team, this.dataset.player, event)" aria-label="${escapeHtml(name)} entfernen" class="shrink-0 opacity-75 hover:opacity-100 inline-flex items-center">${IOS_ICONS.xmarkSm}</button></div>`;
+        }).join('');
+      };
+      document.getElementById('retro-team-a-slots').innerHTML = renderSlots('A', retroDraft.teamA);
+      document.getElementById('retro-team-b-slots').innerHTML = renderSlots('B', retroDraft.teamB);
+
+      const hint = document.getElementById('retro-picker-hint');
+      if (hint) {
+        hint.textContent = retroDraft.teamA.length === 2 && retroDraft.teamB.length === 2
+          ? 'Teams vollständig (antippen zum Entfernen)'
+          : `Tippe Spieler für Team ${retroDraft.activeTeam}`;
+      }
+
+      const keysA = new Set(retroDraft.teamA.map(normalizePlayerKey));
+      const keysB = new Set(retroDraft.teamB.map(normalizePlayerKey));
+      const known = getRetroKnownPlayers();
+      document.getElementById('retro-players-chips').innerHTML = !known.length
+        ? `<div class="text-[11px] font-semibold text-[#8494AE]">Noch keine Spieler vorhanden – unten hinzufügen.</div>`
+        : known.map(name => {
+          const k = normalizePlayerKey(name);
+          const cls = keysA.has(k)
+            ? 'glass-pill-blue'
+            : (keysB.has(k) ? 'glass-pill-coral' : 'glass-btn-soft text-[#0B1B3D]');
+          return `<button type="button" data-player="${escapeHtml(name)}" onclick="toggleRetroPlayer(this.dataset.player)" class="tap-btn px-3 py-1 rounded-full text-[11px] font-extrabold ${cls}">${escapeHtml(name)}</button>`;
+        }).join('');
+
+      if (isSession) {
+        const qCount = document.getElementById('retro-session-queue-count');
+        const qList = document.getElementById('retro-session-queue-list');
+        if (qCount) qCount.textContent = String(retroDraft.sessionMatches.length);
+        if (qList) {
+          qList.innerHTML = !retroDraft.sessionMatches.length
+            ? `<div class="glass-subpanel rounded-xl py-2.5 px-3 text-center text-[11px] font-semibold text-[#8494AE]">Noch keine Matches in der Liste.</div>`
+            : retroDraft.sessionMatches.map((m, idx) => `<div class="glass-subpanel rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs"><div class="min-w-0 truncate font-bold"><span class="text-[#5B6B86] mr-1">#${idx + 1}</span>${escapeHtml(m.teamA.join(' & '))} <span class="text-[#5B6B86]">vs</span> ${escapeHtml(m.teamB.join(' & '))}</div><div class="shrink-0 inline-flex items-center gap-2 tabular-nums"><span class="font-extrabold">${m.scoreA}–${m.scoreB}</span><button type="button" onclick="removeRetroDraftMatch(${idx})" aria-label="Match entfernen" class="tap-btn w-6 h-6 rounded-full bg-[#FFF1F2]/90 border border-[#FECDD3] text-[#E11D48] inline-flex items-center justify-center">${IOS_ICONS.xmarkSm}</button></div></div>`).join('');
+        }
+      }
+
+      updateRetroButtons();
+    }
+
+    function saveRetroModal() {
+      if (!requireLoggedIn()) return;
+      const cur = getCurrentRetroMatchDraft();
+
+      if (retroDraft.mode === 'match') {
+        if (!cur.valid) return showToast('Bitte 2 vs. 2 Spieler und gültiges Ergebnis wählen.');
+        if (retroDraft.target === 'session') {
+          state.matches.push({
+            id: generateId('m'),
+            round: state.matches.length + 1,
+            teamA: cur.teamA,
+            teamB: cur.teamB,
+            scoreA: cur.scoreA,
+            scoreB: cur.scoreB,
+            bench: [],
+            durationMs: 0,
+            timestamp: Date.now(),
+            mode: state.gameMode === 'bo3' ? 'bo3' : 'mix',
+            seriesId: null,
+            setNumber: 1,
+            createdBy: currentAccount.key
+          });
+          saveState('matches');
+          closeRetroModal();
+          renderAll();
+          showToast('Match zur Session hinzugefügt ✓');
+          return;
+        }
+        const archId = retroDraft.target.startsWith('arch:') ? retroDraft.target.slice(5) : retroDraft.target;
+        const arch = (state.archive || []).find(a => a.id === archId);
+        if (!arch) return showToast('Ziel-Session nicht gefunden.');
+        arch.matches = arch.matches || [];
+        arch.matches.push({
+          id: generateId('m'),
+          round: arch.matches.length + 1,
+          teamA: cur.teamA,
+          teamB: cur.teamB,
+          scoreA: cur.scoreA,
+          scoreB: cur.scoreB,
+          bench: [],
+          durationMs: 0,
+          timestamp: (Number(arch.timestamp) || Date.now()) + arch.matches.length * 1000,
+          mode: arch.mode === 'bo3' ? 'bo3' : 'mix',
+          seriesId: null,
+          setNumber: 1,
+          createdBy: currentAccount.key
+        });
+        expandedArchiveId = arch.id;
+        saveState('archive');
+        closeRetroModal();
+        renderAll();
+        showToast('Match zum Archiv hinzugefügt ✓');
+        return;
+      }
+
+      // Ganze Session speichern
+      const list = [...retroDraft.sessionMatches];
+      if (cur.valid) {
+        list.push({ teamA: cur.teamA, teamB: cur.teamB, scoreA: cur.scoreA, scoreB: cur.scoreB });
+      }
+      if (!list.length) return showToast('Mindestens 1 gültiges Match erforderlich.');
+
+      const iso = document.getElementById('retro-session-date')?.value || retroDraft.sessionDate || getTodayIsoDate();
+      const d = parseIsoDateLocal(iso);
+      const ts = d.getTime();
+      const mode = retroDraft.sessionMode === 'bo3' ? 'bo3' : 'mix';
+      const matches = list.map((m, idx) => ({
+        id: generateId('m'),
+        round: idx + 1,
+        teamA: [...m.teamA],
+        teamB: [...m.teamB],
+        scoreA: m.scoreA,
+        scoreB: m.scoreB,
+        bench: [],
+        durationMs: 0,
+        timestamp: ts + idx * 1000,
+        mode,
+        seriesId: null,
+        setNumber: 1,
+        createdBy: currentAccount.key
+      }));
+      const newArch = {
+        id: generateId('arch'),
+        date: d.toLocaleDateString('de-DE'),
+        timestamp: ts,
+        mode,
+        matches
+      };
+      state.archive.push(newArch);
+      state.archive.sort((a, b) => (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0));
+      expandedArchiveId = newArch.id;
+      saveState('archive');
+      closeRetroModal();
+      setStandingsView('alltime');
+      renderAll();
+      showToast(`Session (${matches.length} ${matches.length === 1 ? 'Match' : 'Matches'}) gespeichert ✓`);
+    }
+
+    /* =========================================================================
      * TABELLEN, EWIGE TABELLE, AWARDS, ARCHIV & SPIELER-PROFIL-MODAL
      * ========================================================================= */
     function computeStandings(matches=state.matches, mode=state.gameMode, inc=true) {
@@ -3670,7 +4272,7 @@
         ? `<div class="py-4 text-center text-xs font-semibold text-[#8494AE]">Kein Archiv vorhanden.</div>`
         : [...state.archive].reverse().map(a=>{
           const isExp = expandedArchiveId === a.id;
-          return `<div data-arch-id="${escapeHtml(a.id)}" onclick="toggleArchiveExpand(this.dataset.archId)" class="cursor-pointer glass-subpanel rounded-2xl p-3 text-xs font-extrabold"><div class="flex items-center justify-between"><span>${escapeHtml(a.date||'Session')} · ${a.matches.length} ${a.matches.length === 1 ? 'Match' : 'Matches'}</span><span class="accordion-chevron ${isExp?'is-open':''} text-[#5B6B86] inline-flex items-center">${IOS_ICONS.chevronDown}</span></div>${isExp?`<div class="mt-2.5 space-y-1.5">${a.matches.map((m,idx)=>`<div class="flex items-center justify-between gap-2 bg-white/75 border border-white rounded-xl px-2.5 py-1.5"><span class="truncate font-bold">${escapeHtml(m.teamA.join(' & '))} vs ${escapeHtml(m.teamB.join(' & '))}</span><span class="shrink-0 tabular-nums inline-flex items-center gap-1.5"><span>${m.scoreA}–${m.scoreB}</span><button type="button" data-arch-id="${escapeHtml(a.id)}" data-match-idx="${idx}" onclick="event.stopPropagation();openEditMatchModal(this.dataset.archId,Number(this.dataset.matchIdx))" aria-label="Archiv-Match bearbeiten" class="tap-btn w-6 h-6 rounded-full bg-[#EEF3FB] inline-flex items-center justify-center text-[#5B6B86]">${IOS_ICONS.pencil}</button></span></div>`).join('')}</div>`:''}</div>`;
+          return `<div data-arch-id="${escapeHtml(a.id)}" onclick="toggleArchiveExpand(this.dataset.archId)" class="cursor-pointer glass-subpanel rounded-2xl p-3 text-xs font-extrabold"><div class="flex items-center justify-between"><span>${escapeHtml(a.date||'Session')} · ${a.matches.length} ${a.matches.length === 1 ? 'Match' : 'Matches'}</span><span class="accordion-chevron ${isExp?'is-open':''} text-[#5B6B86] inline-flex items-center">${IOS_ICONS.chevronDown}</span></div>${isExp?`<div class="mt-2.5 space-y-1.5">${a.matches.map((m,idx)=>`<div class="flex items-center justify-between gap-2 bg-white/75 border border-white rounded-xl px-2.5 py-1.5"><span class="truncate font-bold">${escapeHtml(m.teamA.join(' & '))} vs ${escapeHtml(m.teamB.join(' & '))}</span><span class="shrink-0 tabular-nums inline-flex items-center gap-1.5"><span>${m.scoreA}–${m.scoreB}</span><button type="button" data-arch-id="${escapeHtml(a.id)}" data-match-idx="${idx}" onclick="event.stopPropagation();openEditMatchModal(this.dataset.archId,Number(this.dataset.matchIdx))" aria-label="Archiv-Match bearbeiten" class="tap-btn w-6 h-6 rounded-full bg-[#EEF3FB] inline-flex items-center justify-center text-[#5B6B86]">${IOS_ICONS.pencil}</button></span></div>`).join('')}<button type="button" data-arch-id="${escapeHtml(a.id)}" onclick="event.stopPropagation();openRetroModal('match', this.dataset.archId)" class="tap-btn w-full h-8 rounded-xl bg-[#2B54EE]/12 border border-white/80 text-[#2B54EE] text-[11px] font-extrabold">+ Match zu dieser Session</button></div>`:''}</div>`;
         }).join('');
     }
 
@@ -4315,6 +4917,7 @@
         duration:selectedEventDuration,
         location:selectedEventLocation,
         createdBy:currentAccount.key,
+        createdAt:Date.now(),
         responses:[{name:currentAccount.name,status:'yes',isGuest:false,addedBy:currentAccount.key}],
         billing:{totalPrice:0,payerName:'',paid:{}}
       });
@@ -4398,7 +5001,7 @@
     }
 
     function renderPlan(){
-      const evs=[...(state.events||[])].sort((a,b)=>`${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+      const evs=[...(state.events||[])].sort((a,b)=>`${b.date||''} ${b.time||''}`.localeCompare(`${a.date||''} ${a.time||''}`) || (Number(b.createdAt)||0) - (Number(a.createdAt)||0));
       document.getElementById('plan-count-sub').textContent=`${evs.length} geplant`;
       const myKey = currentAccount ? normalizePlayerKey(currentAccount.name) : '';
       document.getElementById('events-list').innerHTML=!evs.length
