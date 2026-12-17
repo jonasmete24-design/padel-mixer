@@ -288,10 +288,18 @@
       margin: 0;
     }
 
-    /* Hintergrund-Scroll sperren solange ein Modal geöffnet ist */
-    html.modal-open,
-    body.modal-open {
-      overflow: hidden !important;
+    /* Hintergrund-Scroll sperren solange ein Modal geöffnet ist (nur Desktop/Nicht-iOS, da iOS Safari bei overflow:hidden + Tastatur fixed-Elemente verschiebt) */
+    @supports not (-webkit-touch-callout: none) {
+      html.modal-open,
+      body.modal-open {
+        overflow: hidden !important;
+      }
+    }
+    .pt-modal-backdrop {
+      overscroll-behavior: contain;
+    }
+    .liquid-modal-sheet {
+      overscroll-behavior: contain;
     }
 
     /* Einheitliche vertikale Ausrichtung & kein doppelter nativer Pfeil bei Custom-Selects */
@@ -457,14 +465,10 @@
       -webkit-backface-visibility: hidden;
       transition: transform 0.28s var(--ios-sheet), opacity 0.2s ease;
     }
-    /* Blendet das schwebende Dock bei geöffneter Tastatur oder offenem Modal sofort aus (verhindert iOS-Hochrutschen) */
+    /* Entfernt das schwebende Dock bei geöffneter Tastatur oder offenem Modal komplett aus dem Compositor (verhindert iOS-Hochrutschen) */
     body.is-keyboard-open .bottom-nav,
     body.modal-open .bottom-nav {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-      transition: none;
-      transform: translate3d(-50%, calc(100% + 28px + var(--sab)), 0);
+      display: none !important;
     }
 
     /* Gleitende iOS Liquid-Glass-Indikator-Kapsel (getrennte Translate/Scale-Layer ohne WebKit-Glitch) */
@@ -2366,16 +2370,27 @@
     }
 
     const modalCloseTimers = new Map();
+    let savedModalScrollY = null;
     function syncBodyModalScrollLock() {
-      const hasOpenModal = Boolean(document.querySelector('.pt-modal-backdrop:not(.hidden):not(.is-closing)'));
+      const hasOpenModal = Boolean(document.querySelector('.pt-modal-backdrop:not(.hidden)'));
       const wasOpen = document.body.classList.contains('modal-open');
+      if (hasOpenModal && !wasOpen) {
+        savedModalScrollY = window.scrollY || 0;
+      }
       document.documentElement.classList.toggle('modal-open', hasOpenModal);
       document.body.classList.toggle('modal-open', hasOpenModal);
       if (wasOpen && !hasOpenModal) {
+        const targetY = savedModalScrollY != null ? savedModalScrollY : (window.scrollY || 0);
+        savedModalScrollY = null;
         // Behebt iOS Safari Viewport-Versatz nach Schließen eines Modals mit Tastatur
         requestAnimationFrame(() => {
-          try { window.scrollTo(window.scrollX, window.scrollY); } catch (_) {}
+          try { window.scrollTo(0, targetY); } catch (_) {}
         });
+        setTimeout(() => {
+          if (!document.body.classList.contains('modal-open') && !document.body.classList.contains('is-keyboard-open')) {
+            try { window.scrollTo(0, targetY); } catch (_) {}
+          }
+        }, 120);
       }
     }
 
@@ -2402,6 +2417,10 @@
     function closeModalAnimated(id) {
       const el = document.getElementById(id);
       if (!el || el.classList.contains('hidden')) return;
+      const ae = document.activeElement;
+      if (ae && el.contains(ae) && typeof ae.blur === 'function') {
+        try { ae.blur(); } catch (_) {}
+      }
       const sheet = el.querySelector('.liquid-modal-sheet');
       if (sheet) {
         sheet.style.transition = '';
@@ -2409,7 +2428,6 @@
       }
       el.classList.remove('is-entering');
       el.classList.add('is-closing');
-      syncBodyModalScrollLock();
       if (modalCloseTimers.has(id)) clearTimeout(modalCloseTimers.get(id));
       const t = setTimeout(() => {
         el.classList.add('hidden');
@@ -5348,10 +5366,11 @@
 
       // Blendet das schwebende Bottom-Dock bei echten Textfeldern und aktivem iOS-Keyboard zuverlässig aus
       let keyboardCloseTimer = null;
+      let savedKeyboardScrollY = null;
       const isVisualViewportKeyboardOpen = () => {
         if (!window.visualViewport) return false;
         const layoutH = document.documentElement.clientHeight || window.innerHeight;
-        return (layoutH - window.visualViewport.height) > 120;
+        return (layoutH - window.visualViewport.height) > 100 || (window.visualViewport.offsetTop || 0) > 20;
       };
       const syncKeyboardState = (delayMs = 0) => {
         if (keyboardCloseTimer) {
@@ -5359,6 +5378,9 @@
           keyboardCloseTimer = null;
         }
         if (isKeyboardTextInput(document.activeElement) || isVisualViewportKeyboardOpen()) {
+          if (savedKeyboardScrollY == null && !document.body.classList.contains('modal-open')) {
+            savedKeyboardScrollY = window.scrollY || 0;
+          }
           document.body.classList.add('is-keyboard-open');
           return;
         }
@@ -5366,7 +5388,11 @@
           keyboardCloseTimer = null;
           if (!isKeyboardTextInput(document.activeElement) && !isVisualViewportKeyboardOpen()) {
             document.body.classList.remove('is-keyboard-open');
-            try { window.scrollTo(window.scrollX, window.scrollY); } catch (_) {}
+            const y = savedKeyboardScrollY != null ? savedKeyboardScrollY : (window.scrollY || 0);
+            savedKeyboardScrollY = null;
+            if (!document.body.classList.contains('modal-open')) {
+              try { window.scrollTo(0, y); } catch (_) {}
+            }
           }
         };
         if (delayMs > 0) keyboardCloseTimer = setTimeout(finalize, delayMs);
@@ -5376,22 +5402,27 @@
       document.addEventListener('focusin', e => {
         if (isKeyboardTextInput(e.target)) {
           if (keyboardCloseTimer) { clearTimeout(keyboardCloseTimer); keyboardCloseTimer = null; }
+          if (savedKeyboardScrollY == null && !document.body.classList.contains('modal-open')) {
+            savedKeyboardScrollY = window.scrollY || 0;
+          }
           document.body.classList.add('is-keyboard-open');
         }
       });
       document.addEventListener('focusout', () => {
-        // Warte bis die iOS-Tastatur-Animation vollständig beendet ist (~300ms)
-        syncKeyboardState(320);
+        // Warte bis die iOS-Tastatur-Animation vollständig beendet ist (~350ms)
+        syncKeyboardState(360);
       });
       if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', () => {
+        const handleVvChange = () => {
           if (isVisualViewportKeyboardOpen()) {
             if (keyboardCloseTimer) { clearTimeout(keyboardCloseTimer); keyboardCloseTimer = null; }
             document.body.classList.add('is-keyboard-open');
           } else {
-            syncKeyboardState(120);
+            syncKeyboardState(160);
           }
-        });
+        };
+        window.visualViewport.addEventListener('resize', handleVvChange);
+        window.visualViewport.addEventListener('scroll', handleVvChange);
       }
 
       // Stellt nach iPhone-Sperrbildschirm oder App-Wechsel Firebase-Sync, Timer & WakeLock sofort wieder her
