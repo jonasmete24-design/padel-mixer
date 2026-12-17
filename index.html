@@ -465,14 +465,6 @@
       -webkit-backface-visibility: hidden;
       transition: transform 0.28s var(--ios-sheet), opacity 0.2s ease;
     }
-    /* iOS Home-Screen-App: Bottom-Dock von oben über die echte volle Screen-Höhe verankern,
-       da iOS WebKit nach Schließen der Tastatur `position: fixed; bottom` um ~60px zu hoch hängen lässt */
-    html.is-standalone .bottom-nav {
-      bottom: auto;
-      height: 70px;
-      top: calc(var(--standalone-vh, 100lvh) - 82px - var(--sab));
-    }
-
     /* Entfernt das schwebende Dock bei geöffneter Tastatur oder offenem Modal komplett aus dem Compositor (verhindert iOS-Hochrutschen) */
     body.is-keyboard-open .bottom-nav,
     body.modal-open .bottom-nav {
@@ -1995,7 +1987,7 @@
             <button type="button" onclick="forceAppUpdate()" class="tap-btn bg-white/65 border border-white/90 w-full p-3.5 rounded-2xl flex items-center justify-between gap-2 text-xs font-extrabold">
               <span>App-Update neu laden</span>
               <span class="inline-flex items-center gap-2 shrink-0">
-                <span class="px-2 py-0.5 rounded-full bg-[#2B54EE]/12 text-[#2B54EE] text-[10px] font-extrabold tabular-nums">v2.7</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#2B54EE]/12 text-[#2B54EE] text-[10px] font-extrabold tabular-nums">v2.8</span>
                 <svg class="w-4 h-4 text-[#2B54EE]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
               </span>
             </button>
@@ -2137,27 +2129,9 @@
       );
     }
 
-    let standaloneMaxPortraitVh = 0;
-    let standaloneMaxLandscapeVh = 0;
-    function updateStandaloneFullViewportHeight() {
-      if (!isStandaloneApp()) return;
-      if (document.body.classList.contains('is-keyboard-open') || isKeyboardTextInput(document.activeElement)) return;
-      const h = Math.round(Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0));
-      if (h < 300) return;
-      const isLandscape = window.innerWidth > window.innerHeight;
-      if (isLandscape) {
-        standaloneMaxLandscapeVh = Math.max(standaloneMaxLandscapeVh, h);
-        document.documentElement.style.setProperty('--standalone-vh', `${standaloneMaxLandscapeVh}px`);
-      } else {
-        standaloneMaxPortraitVh = Math.max(standaloneMaxPortraitVh, h);
-        document.documentElement.style.setProperty('--standalone-vh', `${standaloneMaxPortraitVh}px`);
-      }
-    }
-
     function syncStandaloneStatusUI() {
       const standalone = isStandaloneApp();
       document.documentElement.classList.toggle('is-standalone', standalone);
-      if (standalone) updateStandaloneFullViewportHeight();
       const badge = document.getElementById('settings-standalone-badge');
       const sub = document.getElementById('settings-standalone-sub');
       if (badge) {
@@ -2410,6 +2384,20 @@
       else nav.style.removeProperty('display');
     }
 
+    function forceIosFixedViewportReset(targetY = null, onDone = null) {
+      const restoreY = targetY != null ? targetY : (window.scrollY || 0);
+      const prevMinH = document.body.style.minHeight;
+      const neededH = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0) + 4;
+      document.body.style.minHeight = `${neededH}px`;
+      void document.body.offsetHeight;
+      try { window.scrollTo(0, restoreY > 0 ? restoreY - 1 : 1); } catch (_) {}
+      requestAnimationFrame(() => {
+        try { window.scrollTo(0, restoreY); } catch (_) {}
+        document.body.style.minHeight = prevMinH;
+        if (typeof onDone === 'function') onDone();
+      });
+    }
+
     function syncBodyModalScrollLock() {
       const hasOpenModal = Boolean(document.querySelector('.pt-modal-backdrop:not(.hidden)'));
       const wasOpen = document.body.classList.contains('modal-open');
@@ -2418,19 +2406,20 @@
       }
       document.documentElement.classList.toggle('modal-open', hasOpenModal);
       document.body.classList.toggle('modal-open', hasOpenModal);
-      syncBottomNavVisibility();
       if (wasOpen && !hasOpenModal) {
         const targetY = savedModalScrollY != null ? savedModalScrollY : (window.scrollY || 0);
         savedModalScrollY = null;
-        // Behebt iOS Safari Viewport-Versatz nach Schließen eines Modals mit Tastatur
-        requestAnimationFrame(() => {
-          try { window.scrollTo(0, targetY); } catch (_) {}
+        // Erst iOS Fixed-Viewport per 1px-Scroll-Impuls neu verankern, dann Bottom-Nav einblenden
+        forceIosFixedViewportReset(targetY, () => {
+          syncBottomNavVisibility();
         });
         setTimeout(() => {
           if (!document.body.classList.contains('modal-open') && !document.body.classList.contains('is-keyboard-open')) {
-            try { window.scrollTo(0, targetY); } catch (_) {}
+            forceIosFixedViewportReset(targetY, () => syncBottomNavVisibility());
           }
-        }, 120);
+        }, 180);
+      } else {
+        syncBottomNavVisibility();
       }
     }
 
@@ -5435,12 +5424,20 @@
         const finalize = () => {
           keyboardCloseTimer = null;
           if (!isKeyboardTextInput(document.activeElement) && !isVisualViewportKeyboardOpen()) {
-            document.body.classList.remove('is-keyboard-open');
-            syncBottomNavVisibility();
             const y = savedKeyboardScrollY != null ? savedKeyboardScrollY : (window.scrollY || 0);
             savedKeyboardScrollY = null;
+            document.body.classList.remove('is-keyboard-open');
             if (!document.body.classList.contains('modal-open')) {
-              try { window.scrollTo(0, y); } catch (_) {}
+              forceIosFixedViewportReset(y, () => {
+                syncBottomNavVisibility();
+              });
+              setTimeout(() => {
+                if (!document.body.classList.contains('modal-open') && !document.body.classList.contains('is-keyboard-open')) {
+                  forceIosFixedViewportReset(y, () => syncBottomNavVisibility());
+                }
+              }, 180);
+            } else {
+              syncBottomNavVisibility();
             }
           }
         };
@@ -5526,9 +5523,6 @@
 
       document.addEventListener('visibilitychange', handleAppResume);
       window.addEventListener('pageshow', handleAppResume);
-      window.addEventListener('orientationchange', () => {
-        setTimeout(updateStandaloneFullViewportHeight, 250);
-      });
       document.addEventListener('touchstart', () => {
         if (wakeLockDesired && !wakeLockSentinel) requestWakeLockSilent();
       }, { passive: true });
