@@ -1314,7 +1314,7 @@
       </section>
 
       <!-- TAB 3: PLANEN -->
-      <section id="view-plan" class="space-y-3.5 hidden">
+      <section id="view-plan" class="space-y-3.5 hidden min-h-[calc(100vh+2px)]">
         <div class="pt-card p-4 flex items-center justify-between gap-2">
           <div>
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#0B1B3D]">TERMINE &amp; PLATZKOSTEN</h2>
@@ -1754,8 +1754,8 @@
   </div>
 
   <!-- Platzkosten / Billing Modal -->
-  <div id="billing-modal" onclick="if (event.target === this) closeBillingModal()" class="pt-modal-backdrop hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="liquid-modal-sheet w-full max-w-[438px] max-h-[88vh] rounded-t-[30px] sm:rounded-[28px] p-5 flex flex-col gap-3.5 overflow-y-auto" style="padding-bottom:calc(22px + var(--sab));">
+  <div id="billing-modal" onclick="if (event.target === this) closeBillingModal()" style="padding-top:calc(16px + var(--sat));" class="pt-modal-backdrop hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center px-3.5 pb-4 sm:p-4">
+    <div class="liquid-modal-sheet w-full max-w-[438px] max-h-[84dvh] rounded-[28px] p-5 flex flex-col gap-3.5 overflow-y-auto">
       <div class="sheet-grabber sm:hidden"></div>
       <div class="flex items-start justify-between gap-2">
         <div>
@@ -1987,7 +1987,7 @@
             <button type="button" onclick="forceAppUpdate()" class="tap-btn bg-white/65 border border-white/90 w-full p-3.5 rounded-2xl flex items-center justify-between gap-2 text-xs font-extrabold">
               <span>App-Update neu laden</span>
               <span class="inline-flex items-center gap-2 shrink-0">
-                <span class="px-2 py-0.5 rounded-full bg-[#2B54EE]/12 text-[#2B54EE] text-[10px] font-extrabold tabular-nums">v2.8</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#2B54EE]/12 text-[#2B54EE] text-[10px] font-extrabold tabular-nums">v2.9</span>
                 <svg class="w-4 h-4 text-[#2B54EE]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
               </span>
             </button>
@@ -2387,15 +2387,15 @@
     function forceIosFixedViewportReset(targetY = null, onDone = null) {
       const restoreY = targetY != null ? targetY : (window.scrollY || 0);
       const prevMinH = document.body.style.minHeight;
-      const neededH = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0) + 4;
+      const neededH = Math.max(window.screen?.height || 0, window.innerHeight || 0, document.documentElement.clientHeight || 0) + 120;
       document.body.style.minHeight = `${neededH}px`;
       void document.body.offsetHeight;
-      try { window.scrollTo(0, restoreY > 0 ? restoreY - 1 : 1); } catch (_) {}
-      requestAnimationFrame(() => {
+      try { window.scrollTo(0, restoreY > 1 ? restoreY - 1 : 2); } catch (_) {}
+      setTimeout(() => {
         try { window.scrollTo(0, restoreY); } catch (_) {}
         document.body.style.minHeight = prevMinH;
         if (typeof onDone === 'function') onDone();
-      });
+      }, 60);
     }
 
     function syncBodyModalScrollLock() {
@@ -3393,12 +3393,51 @@
       return ids.size;
     }
 
-    function ensureCurrentMatch(allowCreate=false) {
+    function getSeriesAwareMatchesForFairness(matches) {
+      if (state.gameMode !== 'bo3') return matches || [];
+      const seen = new Set();
+      const res = [];
+      (matches || []).forEach(m => {
+        if (!m) return;
+        if (m.seriesId) {
+          if (seen.has(m.seriesId)) return;
+          seen.add(m.seriesId);
+        }
+        res.push(m);
+      });
+      return res;
+    }
+
+    function getNextPreviewPairing() {
+      const act = state.players.filter(p => p.active).map(p => p.name);
+      if (act.length < 4 || !state.currentMatch) return null;
+      const historyWithCurrent = getSeriesAwareMatchesForFairness([...state.matches, state.currentMatch]);
+      return buildFairPairing(act, historyWithCurrent, state.previewSeed + 1);
+    }
+
+    function ensureCurrentMatch(allowCreate=false, forcedPairing=null) {
       const names = state.players.filter(p=>p.active).map(p=>p.name);
       if (names.length < 4) { if (state.currentMatch?.status==='ready') state.currentMatch=null; return; }
       if (state.currentMatch) return;
       if (!allowCreate) return;
-      const p = buildFairPairing(names, state.matches, state.previewSeed); if (!p) return;
+      let p = null;
+      if (forcedPairing && forcedPairing.teamA?.length === 2 && forcedPairing.teamB?.length === 2) {
+        const activeKeys = new Set(names.map(normalizePlayerKey));
+        const used = [...forcedPairing.teamA, ...forcedPairing.teamB];
+        const usedKeys = new Set(used.map(normalizePlayerKey));
+        if (usedKeys.size === 4 && used.every(n => activeKeys.has(normalizePlayerKey(n)))) {
+          p = {
+            teamA: [...forcedPairing.teamA],
+            teamB: [...forcedPairing.teamB],
+            bench: names.filter(n => !usedKeys.has(normalizePlayerKey(n)))
+          };
+        }
+      }
+      if (!p) {
+        const fairnessHistory = getSeriesAwareMatchesForFairness(state.matches);
+        p = buildFairPairing(names, fairnessHistory, state.previewSeed);
+      }
+      if (!p) return;
       state.currentMatch = {
         round: state.matches.length + 1,
         teamA: p.teamA, teamB: p.teamB,
@@ -3534,6 +3573,8 @@
       const nextSetsA = (cm.setsA || 0) + (wonA ? 1 : 0);
       const nextSetsB = (cm.setsB || 0) + (wonA ? 0 : 1);
 
+      const plannedNext = (!isBo3 || nextSetsA >= 2 || nextSetsB >= 2) ? getNextPreviewPairing() : null;
+
       state.matches.push({
         id: generateId('m'),
         round: cm.round || state.matches.length + 1,
@@ -3572,9 +3613,10 @@
         renderAll();
         showToast(`Satz ${setNum} gespeichert (${nextSetsA}:${nextSetsB}) – Satz ${setNum + 1} bereit!`);
       } else {
+        state.previewSeed++;
         state.currentMatch = null;
-        ensureCurrentMatch(true);
-        saveState(['matches', 'currentMatch']);
+        ensureCurrentMatch(true, plannedNext);
+        saveState(['matches', 'currentMatch', 'previewSeed']);
         renderAll();
         if (isBo3) {
           const winnerNames = nextSetsA > nextSetsB ? cm.teamA.join(' & ') : cm.teamB.join(' & ');
@@ -3720,8 +3762,10 @@
       if(act.length<4||!state.currentMatch) {
         prev.innerHTML=`<div class="py-4 text-center text-xs font-semibold text-[#8494AE]">Keine Vorschau verfügbar.</div>`;
       } else {
-        const n=buildFairPairing(act,[...state.matches,state.currentMatch],state.previewSeed+1);
-        prev.innerHTML=`<div class="glass-subpanel rounded-2xl p-3 text-center text-xs font-extrabold">${escapeHtml(n.teamA.join(' & '))} <span class="text-[#5B6B86] mx-1.5">VS</span> ${escapeHtml(n.teamB.join(' & '))}</div>`;
+        const n=getNextPreviewPairing();
+        prev.innerHTML=n
+          ? `<div class="glass-subpanel rounded-2xl p-3 text-center text-xs font-extrabold">${escapeHtml(n.teamA.join(' & '))} <span class="text-[#5B6B86] mx-1.5">VS</span> ${escapeHtml(n.teamB.join(' & '))}</div>`
+          : `<div class="py-4 text-center text-xs font-semibold text-[#8494AE]">Keine Vorschau verfügbar.</div>`;
       }
       document.getElementById('history-count-label').textContent=String(state.matches.length);
       document.getElementById('rotation-history-container').innerHTML=!state.matches.length
@@ -5402,6 +5446,7 @@
 
       // Blendet das schwebende Bottom-Dock bei echten Textfeldern und aktivem iOS-Keyboard zuverlässig aus
       let keyboardCloseTimer = null;
+      let keyboardCloseDeadline = 0;
       let savedKeyboardScrollY = null;
       const isVisualViewportKeyboardOpen = () => {
         if (!window.visualViewport) return false;
@@ -5409,11 +5454,8 @@
         return (layoutH - window.visualViewport.height) > 100 || (window.visualViewport.offsetTop || 0) > 20;
       };
       const syncKeyboardState = (delayMs = 0) => {
-        if (keyboardCloseTimer) {
-          clearTimeout(keyboardCloseTimer);
-          keyboardCloseTimer = null;
-        }
         if (isKeyboardTextInput(document.activeElement) || isVisualViewportKeyboardOpen()) {
+          if (keyboardCloseTimer) { clearTimeout(keyboardCloseTimer); keyboardCloseTimer = null; keyboardCloseDeadline = 0; }
           if (savedKeyboardScrollY == null && !document.body.classList.contains('modal-open')) {
             savedKeyboardScrollY = window.scrollY || 0;
           }
@@ -5423,6 +5465,7 @@
         }
         const finalize = () => {
           keyboardCloseTimer = null;
+          keyboardCloseDeadline = 0;
           if (!isKeyboardTextInput(document.activeElement) && !isVisualViewportKeyboardOpen()) {
             const y = savedKeyboardScrollY != null ? savedKeyboardScrollY : (window.scrollY || 0);
             savedKeyboardScrollY = null;
@@ -5435,14 +5478,23 @@
                 if (!document.body.classList.contains('modal-open') && !document.body.classList.contains('is-keyboard-open')) {
                   forceIosFixedViewportReset(y, () => syncBottomNavVisibility());
                 }
-              }, 180);
+              }, 260);
             } else {
               syncBottomNavVisibility();
             }
           }
         };
-        if (delayMs > 0) keyboardCloseTimer = setTimeout(finalize, delayMs);
-        else finalize();
+        if (delayMs > 0) {
+          const nextDeadline = Date.now() + delayMs;
+          // Kürzerer Event-Timer (z. B. visualViewport) darf einen längeren focusout-Timer nicht abkürzen
+          if (keyboardCloseTimer && keyboardCloseDeadline >= nextDeadline) return;
+          if (keyboardCloseTimer) clearTimeout(keyboardCloseTimer);
+          keyboardCloseDeadline = nextDeadline;
+          keyboardCloseTimer = setTimeout(finalize, delayMs);
+        } else {
+          if (keyboardCloseTimer) { clearTimeout(keyboardCloseTimer); keyboardCloseTimer = null; keyboardCloseDeadline = 0; }
+          finalize();
+        }
       };
 
       window.__syncKeyboardState = syncKeyboardState;
@@ -5489,8 +5541,8 @@
         }
       });
       document.addEventListener('focusout', () => {
-        // Warte bis die iOS-Tastatur-Animation vollständig beendet ist (~350ms)
-        syncKeyboardState(360);
+        // Warte bis die iOS-Tastatur-Animation vollständig beendet ist (~450ms)
+        syncKeyboardState(450);
       });
       if (window.visualViewport) {
         const handleVvChange = () => {
