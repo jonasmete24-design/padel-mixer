@@ -277,6 +277,51 @@
       box-shadow: 0 0 0 3.5px rgba(43, 84, 238, 0.16);
     }
 
+    /* Native helle Number-Spinbuttons ausblenden (sauberes Design im Hell- & Dark-Mode) */
+    input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    /* Hintergrund-Scroll sperren solange ein Modal geöffnet ist */
+    html.modal-open,
+    body.modal-open {
+      overflow: hidden !important;
+    }
+
+    /* Einheitliche vertikale Ausrichtung & kein doppelter nativer Pfeil bei Custom-Selects */
+    select.glass-select {
+      -webkit-appearance: none !important;
+      -moz-appearance: none !important;
+      appearance: none !important;
+      background-image: none !important;
+      display: block;
+      width: 100%;
+      height: 40px;
+      line-height: 38px;
+      padding: 0 32px 0 12px;
+      margin: 0;
+    }
+    select.glass-select::-ms-expand {
+      display: none;
+    }
+
+    /* Einheitliche Disabled-Optik für Platzkosten-Aktionen (PayPal, QR-Code, Teilen) */
+    .billing-action-btn:disabled {
+      opacity: 0.45 !important;
+      background: rgba(148, 163, 184, 0.22) !important;
+      border-color: rgba(148, 163, 184, 0.32) !important;
+      color: #64748B !important;
+      box-shadow: none !important;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
     /* Primäre & Akzent Liquid-Glass Buttons */
     .glass-pill-blue {
       color: #FFFFFF !important;
@@ -376,9 +421,9 @@
       min-height: 68px;
       padding: 6px;
       border-radius: 999px;
-      background: linear-gradient(160deg, rgba(255, 255, 255, 0.78) 0%, rgba(240, 246, 255, 0.58) 100%);
-      backdrop-filter: blur(26px) saturate(210%);
-      -webkit-backdrop-filter: blur(26px) saturate(210%);
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.94) 0%, rgba(240, 246, 255, 0.90) 100%);
+      backdrop-filter: blur(32px) saturate(185%);
+      -webkit-backdrop-filter: blur(32px) saturate(185%);
       border: 1px solid rgba(255, 255, 255, 0.88);
       box-shadow:
         0 18px 42px rgba(15, 32, 75, 0.15),
@@ -783,12 +828,17 @@
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.30), inset 0 1px 0.5px rgba(255, 255, 255, 0.18);
     }
     html.dark-glass .bottom-nav {
-      background: linear-gradient(160deg, rgba(18, 28, 56, 0.82) 0%, rgba(10, 17, 36, 0.74) 100%);
-      border-color: rgba(255, 255, 255, 0.15);
+      background: linear-gradient(160deg, rgba(16, 25, 52, 0.95) 0%, rgba(9, 15, 34, 0.93) 100%);
+      border-color: rgba(255, 255, 255, 0.16);
       box-shadow:
         0 20px 46px rgba(0, 0, 0, 0.55),
         inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
         inset 0 -1px 1px rgba(0, 0, 0, 0.35);
+    }
+    html.dark-glass .billing-action-btn:disabled {
+      background: rgba(30, 41, 59, 0.60) !important;
+      border-color: rgba(255, 255, 255, 0.10) !important;
+      color: #64748B !important;
     }
     html.dark-glass .bnav-liquid-pill-inner {
       background: linear-gradient(180deg, rgba(59, 102, 255, 0.38) 0%, rgba(43, 84, 238, 0.24) 100%);
@@ -1159,7 +1209,7 @@
             </div>
             <div class="min-w-0">
               <div class="text-xs font-extrabold uppercase tracking-wider text-[#0B1B3D]">Head-to-Head Vergleich</div>
-              <div class="text-[11px] font-semibold text-[#5B6B86] truncate">Direktes Duell &amp; gemeinsame Team-Bilanz zweier Spieler</div>
+              <div class="text-[11px] font-semibold text-[#5B6B86] leading-snug">Direktes Duell &amp; gemeinsame Team-Bilanz zweier Spieler</div>
             </div>
           </div>
           <span class="px-3 py-1 rounded-full bg-[#2B54EE]/12 border border-white/80 text-[#2B54EE] text-[11px] font-extrabold shrink-0">VS</span>
@@ -1472,22 +1522,26 @@
 
   <!-- Ewige Tabelle bearbeiten Modal -->
   <div id="edit-alltime-modal" onclick="if (event.target === this) closeEditAllTimeModal()" class="pt-modal-backdrop hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="liquid-modal-sheet w-full max-w-[438px] max-h-[86vh] rounded-t-[30px] sm:rounded-[28px] p-5 flex flex-col gap-3.5 overflow-y-auto" style="padding-bottom:calc(22px + var(--sab));">
-      <div class="sheet-grabber sm:hidden"></div>
-      <div class="flex items-center justify-between">
-        <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wide text-[#0B1B3D]">EWIGE TABELLE BEARBEITEN</h3>
-          <p class="text-[11px] font-semibold text-[#5B6B86]">Korrekturen (+/-) werden addiert</p>
+    <div class="liquid-modal-sheet w-full max-w-[438px] max-h-[86vh] rounded-t-[30px] sm:rounded-[28px] flex flex-col overflow-hidden">
+      <div class="shrink-0 px-5 pt-4 pb-2.5 space-y-3 border-b border-white/70">
+        <div class="sheet-grabber sm:hidden !mb-0"></div>
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold uppercase tracking-wide text-[#0B1B3D]">EWIGE TABELLE BEARBEITEN</h3>
+            <p class="text-[11px] font-semibold text-[#5B6B86]">Korrekturen (+/-) werden addiert</p>
+          </div>
+          <button type="button" onclick="closeEditAllTimeModal()" aria-label="Schließen" class="icon-circle-btn !w-8 !h-8 text-[#5B6B86]">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
         </div>
-        <button type="button" onclick="closeEditAllTimeModal()" aria-label="Schließen" class="icon-circle-btn !w-8 !h-8 text-[#5B6B86]">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-        </button>
+        <div class="grid grid-cols-3 gap-2 px-3 text-[10px] font-extrabold uppercase text-[#5B6B86] text-center items-center">
+          <span class="whitespace-nowrap">Siege (+/-)</span>
+          <span class="whitespace-nowrap">Niederl. (+/-)</span>
+          <span class="whitespace-nowrap">Diff (+/-)</span>
+        </div>
       </div>
-      <div class="grid grid-cols-3 gap-2 px-3 text-[10px] font-extrabold uppercase text-[#5B6B86] text-center">
-        <span>Siege (+/-)</span><span>Niederl. (+/-)</span><span>Punkte-Diff (+/-)</span>
-      </div>
-      <div id="edit-alltime-list" class="space-y-2"></div>
-      <div class="flex gap-2 pt-1">
+      <div id="edit-alltime-list" class="flex-1 min-h-0 overflow-y-auto px-5 py-3 space-y-2"></div>
+      <div class="shrink-0 px-5 pt-3 border-t border-white/70 flex gap-2" style="padding-bottom:calc(18px + var(--sab));">
         <button type="button" onclick="closeEditAllTimeModal()" class="tap-btn glass-btn-soft flex-1 h-10 rounded-full text-xs font-extrabold text-[#5B6B86]">Abbrechen</button>
         <button type="button" onclick="saveEditAllTimeModal()" class="tap-btn glass-pill-blue flex-1 h-10 rounded-full text-xs font-extrabold">Speichern</button>
       </div>
@@ -1504,9 +1558,18 @@
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
-      <div class="grid grid-cols-2 gap-2.5">
-        <input id="event-date-input" type="date" class="glass-input h-10 px-3 rounded-xl text-xs font-bold" />
-        <select id="event-time-input" class="glass-input h-10 px-3 rounded-xl text-xs font-bold"></select>
+      <div class="grid grid-cols-2 gap-2.5 items-end">
+        <div class="flex flex-col gap-1">
+          <label for="event-date-input" class="block text-[10.5px] font-extrabold uppercase tracking-wide text-[#5B6B86] leading-none">Datum</label>
+          <input id="event-date-input" type="date" aria-label="Datum" class="glass-input block w-full h-10 px-3 m-0 rounded-xl text-xs font-bold" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="event-time-input" class="block text-[10.5px] font-extrabold uppercase tracking-wide text-[#5B6B86] leading-none">Uhrzeit</label>
+          <div class="relative h-10">
+            <select id="event-time-input" aria-label="Uhrzeit" class="glass-input glass-select rounded-xl text-xs font-bold"></select>
+            <svg class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#5B6B86]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+        </div>
       </div>
       <div class="grid grid-cols-3 gap-2">
         <button id="dur-btn-60" type="button" onclick="selectEventDuration(60)" class="tap-btn h-10 rounded-full text-xs font-extrabold border">60 min</button>
@@ -1565,9 +1628,9 @@
         <div id="billing-qr-caption" class="text-xs font-extrabold"></div>
       </div>
       <div class="grid grid-cols-3 gap-2">
-        <button id="billing-paypal-btn" type="button" onclick="openBillingPayPalLink()" disabled class="tap-btn h-10 rounded-full bg-[#2B54EE]/12 border border-white/80 text-[#2B54EE] text-xs font-extrabold disabled:opacity-40">PayPal</button>
-        <button id="billing-qr-btn" type="button" onclick="toggleBillingQR()" disabled class="tap-btn glass-btn-soft h-10 rounded-full text-xs font-extrabold disabled:opacity-40">QR-Code</button>
-        <button id="billing-share-btn" type="button" onclick="shareBillingWhatsApp()" disabled class="tap-btn glass-pill-blue h-10 rounded-full text-xs font-extrabold disabled:opacity-40">Teilen</button>
+        <button id="billing-paypal-btn" type="button" onclick="openBillingPayPalLink()" disabled class="billing-action-btn tap-btn h-10 rounded-full bg-[#2B54EE]/12 border border-white/80 text-[#2B54EE] text-xs font-extrabold">PayPal</button>
+        <button id="billing-qr-btn" type="button" onclick="toggleBillingQR()" disabled class="billing-action-btn tap-btn glass-btn-soft h-10 rounded-full text-xs font-extrabold">QR-Code</button>
+        <button id="billing-share-btn" type="button" onclick="shareBillingWhatsApp()" disabled class="billing-action-btn tap-btn glass-pill-blue h-10 rounded-full text-xs font-extrabold">Teilen</button>
       </div>
     </div>
   </div>
@@ -2141,6 +2204,12 @@
     }
 
     const modalCloseTimers = new Map();
+    function syncBodyModalScrollLock() {
+      const hasOpenModal = Boolean(document.querySelector('.pt-modal-backdrop:not(.hidden):not(.is-closing)'));
+      document.documentElement.classList.toggle('modal-open', hasOpenModal);
+      document.body.classList.toggle('modal-open', hasOpenModal);
+    }
+
     function openModalAnimated(id) {
       const el = document.getElementById(id);
       if (!el) return;
@@ -2155,6 +2224,7 @@
       }
       el.classList.remove('is-closing', 'hidden');
       el.classList.add('is-entering');
+      syncBodyModalScrollLock();
       requestAnimationFrame(() => {
         el.classList.remove('is-entering');
       });
@@ -2170,38 +2240,13 @@
       }
       el.classList.remove('is-entering');
       el.classList.add('is-closing');
+      syncBodyModalScrollLock();
       if (modalCloseTimers.has(id)) clearTimeout(modalCloseTimers.get(id));
       const t = setTimeout(() => {
         el.classList.add('hidden');
         el.classList.remove('is-closing');
         modalCloseTimers.delete(id);
-      }, 280);
-      modalCloseTimers.set(id, t);
-    }
-
-    function triggerElementClassAnim(el, cls) {
-      if (!el) return;
-      el.classList.remove(cls);
-      requestAnimationFrame(() => {
-        el.classList.add(cls);
-      });
-    }
-
-    function closeModalAnimated(id) {
-      const el = document.getElementById(id);
-      if (!el || el.classList.contains('hidden')) return;
-      const sheet = el.querySelector('.liquid-modal-sheet');
-      if (sheet) {
-        sheet.style.transition = '';
-        sheet.style.transform = '';
-      }
-      el.classList.remove('is-entering');
-      el.classList.add('is-closing');
-      if (modalCloseTimers.has(id)) clearTimeout(modalCloseTimers.get(id));
-      const t = setTimeout(() => {
-        el.classList.add('hidden');
-        el.classList.remove('is-closing');
-        modalCloseTimers.delete(id);
+        syncBodyModalScrollLock();
       }, 280);
       modalCloseTimers.set(id, t);
     }
@@ -2897,13 +2942,10 @@
           const cardTone = p.active
             ? (mine ? 'glass-subpanel border-[#2B54EE]/45 ring-1 ring-[#2B54EE]/20 text-[#0B1B3D]' : 'glass-subpanel border-white/90 text-[#0B1B3D]')
             : 'bg-white/35 border-white/50 text-[#8494AE]';
-          const actionsHtml = mine
-            ? `<div class="flex items-center gap-1 shrink-0">
-                <button type="button" data-player-id="${escapeHtml(p.id)}" onclick="openRenameOwnPlayerModal(this.dataset.playerId,event)" aria-label="Eigenen Namen anpassen" title="Eigenen Namen anpassen" class="tap-btn w-6 h-6 rounded-full bg-[#2B54EE]/12 text-[#2B54EE] hover:bg-[#2B54EE]/20 inline-flex items-center justify-center">${IOS_ICONS.pencil}</button>
-                <button type="button" data-player-id="${escapeHtml(p.id)}" onclick="removePlayer(this.dataset.playerId,event)" aria-label="Eigenen Eintrag entfernen" title="Eigenen Eintrag entfernen" class="tap-btn w-6 h-6 rounded-full bg-white/70 text-[#8494AE] hover:text-[#E11D48] inline-flex items-center justify-center">${IOS_ICONS.xmarkSm}</button>
-              </div>`
-            : `<span class="text-[#8494AE] opacity-75 shrink-0 inline-flex items-center" title="Nur vom Spieler selbst anpassbar">${IOS_ICONS.lock}</span>`;
-          return `<div data-player-id="${escapeHtml(p.id)}" onclick="togglePlayerActive(this.dataset.playerId)" class="${mine?'tap-btn cursor-pointer':'opacity-85 cursor-not-allowed'} rounded-2xl border px-3 py-2.5 flex items-center justify-between gap-2 ${cardTone}"><div class="flex items-center gap-2 min-w-0">${renderMiniAvatarHtml(p.name,'w-8 h-8',p.active)}<div class="min-w-0"><div class="text-xs font-extrabold truncate">${escapeHtml(p.name)}</div>${mine?'<div class="text-[9.5px] font-bold text-[#2B54EE] leading-tight">Du</div>':''}</div></div>${actionsHtml}</div>`;
+          if (mine) {
+            return `<div data-player-id="${escapeHtml(p.id)}" onclick="togglePlayerActive(this.dataset.playerId)" class="tap-btn cursor-pointer rounded-2xl border px-2.5 py-2 flex items-center gap-2 ${cardTone}">${renderMiniAvatarHtml(p.name,'w-8 h-8',p.active)}<div class="flex-1 min-w-0"><div class="text-xs font-extrabold truncate leading-tight">${escapeHtml(p.name)}</div><div class="flex items-center justify-between gap-1 mt-1"><span class="text-[9.5px] font-bold text-[#2B54EE] leading-none">Du</span><div class="flex items-center gap-1 shrink-0"><button type="button" data-player-id="${escapeHtml(p.id)}" onclick="openRenameOwnPlayerModal(this.dataset.playerId,event)" aria-label="Eigenen Namen anpassen" title="Eigenen Namen anpassen" class="tap-btn w-6 h-6 rounded-full bg-[#2B54EE]/12 text-[#2B54EE] hover:bg-[#2B54EE]/20 inline-flex items-center justify-center">${IOS_ICONS.pencil}</button><button type="button" data-player-id="${escapeHtml(p.id)}" onclick="removePlayer(this.dataset.playerId,event)" aria-label="Eigenen Eintrag entfernen" title="Eigenen Eintrag entfernen" class="tap-btn w-6 h-6 rounded-full bg-white/70 text-[#8494AE] hover:text-[#E11D48] inline-flex items-center justify-center">${IOS_ICONS.xmarkSm}</button></div></div></div></div>`;
+          }
+          return `<div data-player-id="${escapeHtml(p.id)}" onclick="togglePlayerActive(this.dataset.playerId)" class="opacity-85 cursor-not-allowed rounded-2xl border px-3 py-2.5 flex items-center justify-between gap-2 ${cardTone}"><div class="flex items-center gap-2 min-w-0">${renderMiniAvatarHtml(p.name,'w-8 h-8',p.active)}<div class="min-w-0"><div class="text-xs font-extrabold truncate">${escapeHtml(p.name)}</div></div></div><span class="text-[#8494AE] opacity-75 shrink-0 inline-flex items-center" title="Nur vom Spieler selbst anpassbar">${IOS_ICONS.lock}</span></div>`;
         }).join('');
       document.getElementById('players-grid').innerHTML = html;
       document.getElementById('sheet-players-grid').innerHTML = html;
@@ -3608,7 +3650,7 @@
     }
 
     function renderStandings(){
-      document.getElementById('full-standings-sub').textContent=`${state.matches.length} Runden`;
+      document.getElementById('full-standings-sub').textContent=`${state.matches.length} ${state.matches.length === 1 ? 'Runde' : 'Runden'}`;
       document.getElementById('full-standings-head').innerHTML=`<th class="py-2 pl-2.5 pr-1">#</th><th class="py-2 px-1.5">Spieler</th><th class="py-2 px-1.5 text-center">S/N</th><th class="py-2 px-1.5 text-center">Ø +/-</th><th class="py-2 px-1.5 text-center">Pause</th><th class="py-2 pl-1.5 pr-2.5 text-right">Quote</th>`;
       const rows=computeStandings();
       document.getElementById('full-standings-body').innerHTML=!rows.length
@@ -3616,7 +3658,7 @@
         : rows.map((r,i)=>`<tr data-player-key="${escapeHtml(r.key)}" data-alltime="0" onclick="handleStandingsRowClick(this)" class="cursor-pointer hover:bg-white/40 transition-colors"><td class="py-2.5 pl-2.5 pr-1 font-extrabold">${i+1}</td><td class="py-2.5 px-1.5 font-extrabold"><div class="inline-flex items-center gap-2">${renderMiniAvatarHtml(r.name)}<span>${escapeHtml(r.name)}</span></div></td><td class="py-2.5 px-1.5 text-center text-[#5B6B86] font-bold">${r.wins}/${r.losses}</td><td class="py-2.5 px-1.5 text-center font-extrabold">${formatSignedAvg(r.avgDiff)}</td><td class="py-2.5 px-1.5 text-center text-[#8494AE] font-bold">${r.benchCount}</td><td class="py-2.5 pl-1.5 pr-2.5 text-right font-black text-[#2B54EE]">${Math.round(r.winRate)}%</td></tr>`).join('');
 
       const allM=getAllTimeMatches(), allR=computeAllTimeStandings();
-      document.getElementById('alltime-standings-sub').textContent=`${allM.length} Matches`;
+      document.getElementById('alltime-standings-sub').textContent=`${allM.length} ${allM.length === 1 ? 'Match' : 'Matches'}`;
       document.getElementById('alltime-standings-body').innerHTML=!allR.length
         ? `<tr><td colspan="5" class="py-6 text-center text-xs font-semibold text-[#8494AE]">Noch keine Matches.</td></tr>`
         : allR.map((r,i)=>`<tr data-player-key="${escapeHtml(r.key)}" data-alltime="1" onclick="handleStandingsRowClick(this)" class="cursor-pointer hover:bg-white/40 transition-colors"><td class="py-2.5 pl-2.5 pr-1 font-extrabold">${i+1}</td><td class="py-2.5 px-1.5 font-extrabold"><div class="inline-flex items-center gap-2">${renderMiniAvatarHtml(r.name)}<span>${escapeHtml(r.name)}</span></div></td><td class="py-2.5 px-1.5 text-center text-[#5B6B86] font-bold">${r.wins}/${r.losses}</td><td class="py-2.5 px-1.5 text-center font-extrabold">${formatSignedAvg(r.avgDiff)}</td><td class="py-2.5 pl-1.5 pr-2.5 text-right font-black text-[#2B54EE]">${Math.round(r.winRate)}%</td></tr>`).join('');
@@ -3628,7 +3670,7 @@
         ? `<div class="py-4 text-center text-xs font-semibold text-[#8494AE]">Kein Archiv vorhanden.</div>`
         : [...state.archive].reverse().map(a=>{
           const isExp = expandedArchiveId === a.id;
-          return `<div data-arch-id="${escapeHtml(a.id)}" onclick="toggleArchiveExpand(this.dataset.archId)" class="cursor-pointer glass-subpanel rounded-2xl p-3 text-xs font-extrabold"><div class="flex items-center justify-between"><span>${escapeHtml(a.date||'Session')} · ${a.matches.length} Matches</span><span class="accordion-chevron ${isExp?'is-open':''} text-[#5B6B86] inline-flex items-center">${IOS_ICONS.chevronDown}</span></div>${isExp?`<div class="mt-2.5 space-y-1.5">${a.matches.map((m,idx)=>`<div class="flex items-center justify-between gap-2 bg-white/75 border border-white rounded-xl px-2.5 py-1.5"><span class="truncate font-bold">${escapeHtml(m.teamA.join(' & '))} vs ${escapeHtml(m.teamB.join(' & '))}</span><span class="shrink-0 tabular-nums inline-flex items-center gap-1.5"><span>${m.scoreA}–${m.scoreB}</span><button type="button" data-arch-id="${escapeHtml(a.id)}" data-match-idx="${idx}" onclick="event.stopPropagation();openEditMatchModal(this.dataset.archId,Number(this.dataset.matchIdx))" aria-label="Archiv-Match bearbeiten" class="tap-btn w-6 h-6 rounded-full bg-[#EEF3FB] inline-flex items-center justify-center text-[#5B6B86]">${IOS_ICONS.pencil}</button></span></div>`).join('')}</div>`:''}</div>`;
+          return `<div data-arch-id="${escapeHtml(a.id)}" onclick="toggleArchiveExpand(this.dataset.archId)" class="cursor-pointer glass-subpanel rounded-2xl p-3 text-xs font-extrabold"><div class="flex items-center justify-between"><span>${escapeHtml(a.date||'Session')} · ${a.matches.length} ${a.matches.length === 1 ? 'Match' : 'Matches'}</span><span class="accordion-chevron ${isExp?'is-open':''} text-[#5B6B86] inline-flex items-center">${IOS_ICONS.chevronDown}</span></div>${isExp?`<div class="mt-2.5 space-y-1.5">${a.matches.map((m,idx)=>`<div class="flex items-center justify-between gap-2 bg-white/75 border border-white rounded-xl px-2.5 py-1.5"><span class="truncate font-bold">${escapeHtml(m.teamA.join(' & '))} vs ${escapeHtml(m.teamB.join(' & '))}</span><span class="shrink-0 tabular-nums inline-flex items-center gap-1.5"><span>${m.scoreA}–${m.scoreB}</span><button type="button" data-arch-id="${escapeHtml(a.id)}" data-match-idx="${idx}" onclick="event.stopPropagation();openEditMatchModal(this.dataset.archId,Number(this.dataset.matchIdx))" aria-label="Archiv-Match bearbeiten" class="tap-btn w-6 h-6 rounded-full bg-[#EEF3FB] inline-flex items-center justify-center text-[#5B6B86]">${IOS_ICONS.pencil}</button></span></div>`).join('')}</div>`:''}</div>`;
         }).join('');
     }
 
@@ -3640,7 +3682,7 @@
       editAllTimeDraft=[...map.values()].sort((a,b)=>a.name.localeCompare(b.name));
       document.getElementById('edit-alltime-list').innerHTML=!editAllTimeDraft.length
         ? `<div class="py-4 text-center text-xs font-semibold text-[#8494AE]">Keine Spieler.</div>`
-        : editAllTimeDraft.map((it,i)=>`<div class="glass-subpanel rounded-2xl p-3 space-y-2"><div class="flex justify-between text-xs font-extrabold"><span>${escapeHtml(it.name)}</span><label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#5B6B86]"><input type="checkbox" ${it.hidden?'checked':''} onchange="editAllTimeDraft[${i}].hidden=this.checked"/>Ausblenden</label></div><div class="grid grid-cols-3 gap-2 text-center"><input type="number" value="${it.winsDelta}" onchange="editAllTimeDraft[${i}].winsDelta=parseInt(this.value,10)||0" class="glass-input h-9 rounded-xl text-xs font-extrabold text-center"/><input type="number" value="${it.lossesDelta}" onchange="editAllTimeDraft[${i}].lossesDelta=parseInt(this.value,10)||0" class="glass-input h-9 rounded-xl text-xs font-extrabold text-center"/><input type="number" value="${it.diffDelta}" onchange="editAllTimeDraft[${i}].diffDelta=parseInt(this.value,10)||0" class="glass-input h-9 rounded-xl text-xs font-extrabold text-center"/></div></div>`).join('');
+        : editAllTimeDraft.map((it,i)=>`<div class="glass-subpanel rounded-2xl p-3 space-y-2"><div class="flex justify-between text-xs font-extrabold"><span>${escapeHtml(it.name)}</span><label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#5B6B86]"><input type="checkbox" ${it.hidden?'checked':''} onchange="editAllTimeDraft[${i}].hidden=this.checked"/>Ausblenden</label></div><div class="grid grid-cols-3 gap-2 text-center"><input type="number" aria-label="Siege-Korrektur für ${escapeHtml(it.name)}" value="${it.winsDelta}" onchange="editAllTimeDraft[${i}].winsDelta=parseInt(this.value,10)||0" class="glass-input h-9 rounded-xl text-xs font-extrabold text-center"/><input type="number" aria-label="Niederlagen-Korrektur für ${escapeHtml(it.name)}" value="${it.lossesDelta}" onchange="editAllTimeDraft[${i}].lossesDelta=parseInt(this.value,10)||0" class="glass-input h-9 rounded-xl text-xs font-extrabold text-center"/><input type="number" aria-label="Punkte-Diff-Korrektur für ${escapeHtml(it.name)}" value="${it.diffDelta}" onchange="editAllTimeDraft[${i}].diffDelta=parseInt(this.value,10)||0" class="glass-input h-9 rounded-xl text-xs font-extrabold text-center"/></div></div>`).join('');
       openModalAnimated('edit-alltime-modal');
     }
     function closeEditAllTimeModal(){closeModalAnimated('edit-alltime-modal');}
@@ -4216,7 +4258,7 @@
 
     function openSessionRecapModal(a){
       lastRecapArchiveId=a.id;
-      document.getElementById('recap-modal-sub').textContent=`${a.date} · ${a.matches.length} Runden`;
+      document.getElementById('recap-modal-sub').textContent=`${a.date} · ${a.matches.length} ${a.matches.length === 1 ? 'Runde' : 'Runden'}`;
       document.getElementById('recap-modal-standings').innerHTML=computeStandings(a.matches,a.mode,false).map((r,i)=>`<div class="glass-subpanel rounded-xl px-3 py-2 flex justify-between text-xs font-extrabold"><span>${i+1}. ${escapeHtml(r.name)} (${r.wins}/${r.losses})</span><span class="text-[#2B54EE]">${Math.round(r.winRate)}%</span></div>`).join('');
       openModalAnimated('session-recap-modal');
     }
@@ -4387,7 +4429,7 @@
             </div>
             <div class="space-y-1.5 text-xs">
               <div class="flex flex-wrap items-center gap-1"><span class="font-extrabold text-[#15803D] mr-1">Dabei (${yes.length}):</span>${yesHtml}</div>
-              ${no.length ? `<div class="text-[11px] font-semibold text-[#5B6B86]"><span class="font-extrabold text-[#E11D48]">Abgesagt (${no.length}):</span> ${no.map(r=>escapeHtml(r.name)).join(', ')}</div>` : ''}
+              ${no.length ? `<div class="text-[11px] font-semibold text-[#5B6B86]"><span class="font-extrabold text-[#E11D48] mr-1.5">Abgesagt (${no.length}):</span>${no.map(r=>escapeHtml(r.name)).join(', ')}</div>` : ''}
             </div>
             <div class="flex gap-2">
               <button type="button" data-ev-id="${escapeHtml(e.id)}" onclick="setOwnEventResponse(this.dataset.evId,'yes')" class="tap-btn flex-1 h-9 rounded-full text-xs font-extrabold border inline-flex items-center justify-center gap-1.5 ${myResp==='yes'?'bg-[#15803D] text-white border-[#15803D] shadow-md':'bg-[#ECFDF5]/85 text-[#15803D] border-[#BBF7D0]'}">${IOS_ICONS.checkSm}<span>Dabei</span></button>
