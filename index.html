@@ -465,6 +465,14 @@
       -webkit-backface-visibility: hidden;
       transition: transform 0.28s var(--ios-sheet), opacity 0.2s ease;
     }
+    /* iOS Home-Screen-App: Bottom-Dock von oben über die echte volle Screen-Höhe verankern,
+       da iOS WebKit nach Schließen der Tastatur `position: fixed; bottom` um ~60px zu hoch hängen lässt */
+    html.is-standalone .bottom-nav {
+      bottom: auto;
+      height: 70px;
+      top: calc(var(--standalone-vh, 100lvh) - 82px - var(--sab));
+    }
+
     /* Entfernt das schwebende Dock bei geöffneter Tastatur oder offenem Modal komplett aus dem Compositor (verhindert iOS-Hochrutschen) */
     body.is-keyboard-open .bottom-nav,
     body.modal-open .bottom-nav {
@@ -1325,45 +1333,46 @@
         <div id="events-list" class="space-y-3"></div>
       </section>
     </main>
-    <!-- Schwebendes Liquid-Glass Tab-Dock mit gleitender Kapsel & SF-Symbols -->
-    <nav id="bottom-tab-nav" class="bottom-nav grid grid-cols-3 gap-1.5 items-center" style="--nav-idx:0;" aria-label="Hauptnavigation">
-      <div id="bnav-liquid-pill" class="bnav-liquid-pill" aria-hidden="true">
-        <div id="bnav-liquid-pill-inner" class="bnav-liquid-pill-inner"></div>
-      </div>
-      <button id="bnav-match" type="button" onclick="switchTab('match')" class="is-glass-active flex flex-col items-center justify-center gap-1 text-[#2B54EE]">
-        <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <ellipse cx="10.2" cy="9.8" rx="5.8" ry="6.8" transform="rotate(-35 10.2 9.8)" />
-          <path d="M14.3 13.9 19.6 19.2" stroke-width="2.3" />
-          <circle cx="9.2" cy="8.8" r="0.75" fill="currentColor" stroke="none" />
-          <circle cx="11.4" cy="8.3" r="0.75" fill="currentColor" stroke="none" />
-          <circle cx="8.8" cy="11" r="0.75" fill="currentColor" stroke="none" />
-          <circle cx="11" cy="10.5" r="0.75" fill="currentColor" stroke="none" />
-          <circle cx="18.5" cy="6" r="2.2" />
-        </svg>
-        <span class="text-[10.5px] font-bold tracking-tight leading-none">Match</span>
-      </button>
-      <button id="bnav-standings" type="button" onclick="switchTab('standings')" class="flex flex-col items-center justify-center gap-1 text-[#5B6B86]">
-        <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-          <path d="M7 21h10" />
-          <path d="M12 15v6" />
-          <path d="M18 3H6v6a6 6 0 0 0 12 0V3Z" />
-        </svg>
-        <span class="text-[10.5px] font-semibold tracking-tight leading-none">Tabelle</span>
-      </button>
-      <button id="bnav-plan" type="button" onclick="switchTab('plan')" class="flex flex-col items-center justify-center gap-1 text-[#5B6B86]">
-        <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="17" rx="4" />
-          <path d="M16 2.5v3" />
-          <path d="M8 2.5v3" />
-          <path d="M3 9.5h18" />
-          <path d="m9.2 15.2 2 2 3.8-3.8" />
-        </svg>
-        <span class="text-[10.5px] font-semibold tracking-tight leading-none">Planen</span>
-      </button>
-    </nav>
   </div>
+
+  <!-- Schwebendes Liquid-Glass Tab-Dock mit gleitender Kapsel & SF-Symbols -->
+  <nav id="bottom-tab-nav" class="bottom-nav grid grid-cols-3 gap-1.5 items-center" style="--nav-idx:0;" aria-label="Hauptnavigation">
+    <div id="bnav-liquid-pill" class="bnav-liquid-pill" aria-hidden="true">
+      <div id="bnav-liquid-pill-inner" class="bnav-liquid-pill-inner"></div>
+    </div>
+    <button id="bnav-match" type="button" onclick="switchTab('match')" class="is-glass-active flex flex-col items-center justify-center gap-1 text-[#2B54EE]">
+      <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <ellipse cx="10.2" cy="9.8" rx="5.8" ry="6.8" transform="rotate(-35 10.2 9.8)" />
+        <path d="M14.3 13.9 19.6 19.2" stroke-width="2.3" />
+        <circle cx="9.2" cy="8.8" r="0.75" fill="currentColor" stroke="none" />
+        <circle cx="11.4" cy="8.3" r="0.75" fill="currentColor" stroke="none" />
+        <circle cx="8.8" cy="11" r="0.75" fill="currentColor" stroke="none" />
+        <circle cx="11" cy="10.5" r="0.75" fill="currentColor" stroke="none" />
+        <circle cx="18.5" cy="6" r="2.2" />
+      </svg>
+      <span class="text-[10.5px] font-bold tracking-tight leading-none">Match</span>
+    </button>
+    <button id="bnav-standings" type="button" onclick="switchTab('standings')" class="flex flex-col items-center justify-center gap-1 text-[#5B6B86]">
+      <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+        <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+        <path d="M7 21h10" />
+        <path d="M12 15v6" />
+        <path d="M18 3H6v6a6 6 0 0 0 12 0V3Z" />
+      </svg>
+      <span class="text-[10.5px] font-semibold tracking-tight leading-none">Tabelle</span>
+    </button>
+    <button id="bnav-plan" type="button" onclick="switchTab('plan')" class="flex flex-col items-center justify-center gap-1 text-[#5B6B86]">
+      <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="17" rx="4" />
+        <path d="M16 2.5v3" />
+        <path d="M8 2.5v3" />
+        <path d="M3 9.5h18" />
+        <path d="m9.2 15.2 2 2 3.8-3.8" />
+      </svg>
+      <span class="text-[10.5px] font-semibold tracking-tight leading-none">Planen</span>
+    </button>
+  </nav>
 
   <!-- TOAST -->
   <div id="toast-box" class="liquid-toast hidden fixed top-20 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-full text-white text-xs font-bold whitespace-nowrap">
@@ -1986,7 +1995,7 @@
             <button type="button" onclick="forceAppUpdate()" class="tap-btn bg-white/65 border border-white/90 w-full p-3.5 rounded-2xl flex items-center justify-between gap-2 text-xs font-extrabold">
               <span>App-Update neu laden</span>
               <span class="inline-flex items-center gap-2 shrink-0">
-                <span class="px-2 py-0.5 rounded-full bg-[#2B54EE]/12 text-[#2B54EE] text-[10px] font-extrabold tabular-nums">v2.6</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#2B54EE]/12 text-[#2B54EE] text-[10px] font-extrabold tabular-nums">v2.7</span>
                 <svg class="w-4 h-4 text-[#2B54EE]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
               </span>
             </button>
@@ -2128,9 +2137,27 @@
       );
     }
 
+    let standaloneMaxPortraitVh = 0;
+    let standaloneMaxLandscapeVh = 0;
+    function updateStandaloneFullViewportHeight() {
+      if (!isStandaloneApp()) return;
+      if (document.body.classList.contains('is-keyboard-open') || isKeyboardTextInput(document.activeElement)) return;
+      const h = Math.round(Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0));
+      if (h < 300) return;
+      const isLandscape = window.innerWidth > window.innerHeight;
+      if (isLandscape) {
+        standaloneMaxLandscapeVh = Math.max(standaloneMaxLandscapeVh, h);
+        document.documentElement.style.setProperty('--standalone-vh', `${standaloneMaxLandscapeVh}px`);
+      } else {
+        standaloneMaxPortraitVh = Math.max(standaloneMaxPortraitVh, h);
+        document.documentElement.style.setProperty('--standalone-vh', `${standaloneMaxPortraitVh}px`);
+      }
+    }
+
     function syncStandaloneStatusUI() {
       const standalone = isStandaloneApp();
       document.documentElement.classList.toggle('is-standalone', standalone);
+      if (standalone) updateStandaloneFullViewportHeight();
       const badge = document.getElementById('settings-standalone-badge');
       const sub = document.getElementById('settings-standalone-sub');
       if (badge) {
@@ -5499,6 +5526,9 @@
 
       document.addEventListener('visibilitychange', handleAppResume);
       window.addEventListener('pageshow', handleAppResume);
+      window.addEventListener('orientationchange', () => {
+        setTimeout(updateStandaloneFullViewportHeight, 250);
+      });
       document.addEventListener('touchstart', () => {
         if (wakeLockDesired && !wakeLockSentinel) requestWakeLockSilent();
       }, { passive: true });
