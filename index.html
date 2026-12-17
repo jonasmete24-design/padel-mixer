@@ -1512,6 +1512,7 @@
           </div>
           <div class="pt-1.5 space-y-1 max-w-full">
             <h3 id="pm-modal-name" class="text-2xl font-black tracking-tight text-[#0B1B3D] truncate">Spieler</h3>
+            <p id="pm-modal-motto" class="hidden text-xs font-semibold italic text-[#2B54EE] px-2 break-words"></p>
             <p id="pm-modal-sub" class="text-xs font-bold text-[#5B6B86]">0 Matches gespielt</p>
           </div>
           <div class="flex items-center justify-center gap-2 flex-wrap pt-0.5">
@@ -1522,6 +1523,8 @@
             <div id="pm-modal-paypal" class="hidden"></div>
           </div>
         </div>
+
+        <div id="pm-modal-bio" class="hidden glass-subpanel rounded-[26px] p-4 space-y-2.5"></div>
 
         <div id="pm-modal-stats" class="space-y-2.5"></div>
 
@@ -1923,8 +1926,10 @@
               <input id="acc-avatar-input" type="file" accept="image/*" class="hidden" onchange="handleAccountAvatarUpload(event)" />
             </div>
 
-            <div class="space-y-1 max-w-full">
+            <div class="space-y-1.5 max-w-full">
               <div id="acc-profile-name" class="text-2xl font-black tracking-tight text-[#0B1B3D] truncate">Spieler</div>
+              <div id="acc-profile-motto-preview" class="hidden text-xs font-semibold italic text-[#2B54EE] px-2 break-words"></div>
+              <div id="acc-profile-meta-pills" class="hidden flex items-center justify-center gap-1.5 flex-wrap pt-0.5"></div>
               <div class="inline-flex items-center gap-2 flex-wrap justify-center">
                 <span id="acc-profile-rooms-info" class="px-2.5 py-0.5 rounded-full bg-[#ECFDF5]/90 border border-[#BBF7D0] text-[11px] font-extrabold text-[#15803D]">Angemeldet</span>
                 <span id="settings-sync-status" class="px-2.5 py-0.5 rounded-full bg-white/80 border border-white text-[11px] font-extrabold text-[#5B6B86]">Live</span>
@@ -1938,6 +1943,68 @@
               </button>
               <button id="acc-avatar-remove-btn" type="button" onclick="removeAccountAvatar()" class="hidden tap-btn px-3.5 py-2 rounded-full bg-[#FFF1F2]/85 border border-[#FECDD3] text-xs font-extrabold text-[#E11D48]">Foto entfernen</button>
             </div>
+          </div>
+
+          <div class="glass-subpanel rounded-[26px] p-4 space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#5B6B86]">Padel-Steckbrief</div>
+              <span class="text-[10.5px] font-semibold text-[#8494AE]">Für andere sichtbar</span>
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="acc-profile-racket" class="block text-[11px] font-bold text-[#5B6B86]">Schläger</label>
+              <input id="acc-profile-racket" type="text" maxlength="40" placeholder="z. B. Bullpadel Vertex 04" oninput="renderAccountProfileMetaUI()" class="glass-input w-full h-11 px-4 rounded-2xl text-xs font-bold" />
+            </div>
+
+            <div class="space-y-1.5">
+              <span class="block text-[11px] font-bold text-[#5B6B86]">Schlaghand</span>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="acc-hand-right" type="button" onclick="toggleProfileDraftChoice('handedness','right')" class="tap-btn h-10 rounded-full text-xs font-extrabold border">Rechtshänder</button>
+                <button id="acc-hand-left" type="button" onclick="toggleProfileDraftChoice('handedness','left')" class="tap-btn h-10 rounded-full text-xs font-extrabold border">Linkshänder</button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <span class="block text-[11px] font-bold text-[#5B6B86]">Lieblingsseite</span>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button id="acc-side-left" type="button" onclick="toggleProfileDraftChoice('courtSide','left')" class="tap-btn h-9 rounded-full text-[11px] font-extrabold border">Links (Revés)</button>
+                <button id="acc-side-right" type="button" onclick="toggleProfileDraftChoice('courtSide','right')" class="tap-btn h-9 rounded-full text-[11px] font-extrabold border">Rechts (Drive)</button>
+                <button id="acc-side-both" type="button" onclick="toggleProfileDraftChoice('courtSide','both')" class="tap-btn h-9 rounded-full text-[11px] font-extrabold border">Flexibel</button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <span class="block text-[11px] font-bold text-[#5B6B86]">Spielstil</span>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button id="acc-style-offensive" type="button" onclick="toggleProfileDraftChoice('playStyle','offensive')" class="tap-btn h-9 rounded-full text-[11px] font-extrabold border">Offensiv</button>
+                <button id="acc-style-control" type="button" onclick="toggleProfileDraftChoice('playStyle','control')" class="tap-btn h-9 rounded-full text-[11px] font-extrabold border">Kontrolle</button>
+                <button id="acc-style-allround" type="button" onclick="toggleProfileDraftChoice('playStyle','allround')" class="tap-btn h-9 rounded-full text-[11px] font-extrabold border">Allrounder</button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="acc-profile-shot" class="block text-[11px] font-bold text-[#5B6B86]">Lieblingsschlag</label>
+              <div class="relative h-10 min-w-0">
+                <select id="acc-profile-shot" aria-label="Lieblingsschlag" class="glass-input glass-select rounded-2xl text-xs font-bold">
+                  <option value="">– Nicht gewählt –</option>
+                  <option value="Bandeja">Bandeja</option>
+                  <option value="Víbora">Víbora</option>
+                  <option value="Smash (Por 3)">Smash (Por 3)</option>
+                  <option value="Chiquita">Chiquita</option>
+                  <option value="Lob">Lob</option>
+                  <option value="Bajada">Bajada</option>
+                  <option value="Volley">Volley</option>
+                </select>
+                <svg class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#5B6B86]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="acc-profile-motto" class="block text-[11px] font-bold text-[#5B6B86]">Motto / Spruch (optional)</label>
+              <input id="acc-profile-motto" type="text" maxlength="60" placeholder="z. B. Immer ans Glas!" oninput="renderAccountProfileMetaUI()" class="glass-input w-full h-11 px-4 rounded-2xl text-xs font-bold" />
+            </div>
+
+            <button type="button" onclick="saveAccountProfile()" class="tap-btn glass-pill-blue w-full h-11 rounded-full text-xs font-extrabold">Steckbrief &amp; Profil speichern</button>
           </div>
 
           <div class="glass-subpanel rounded-[26px] p-4 space-y-3">
@@ -1987,7 +2054,7 @@
             <button type="button" onclick="forceAppUpdate()" class="tap-btn bg-white/65 border border-white/90 w-full p-3.5 rounded-2xl flex items-center justify-between gap-2 text-xs font-extrabold">
               <span>App-Update neu laden</span>
               <span class="inline-flex items-center gap-2 shrink-0">
-                <span class="px-2 py-0.5 rounded-full bg-[#2B54EE]/12 text-[#2B54EE] text-[10px] font-extrabold tabular-nums">v2.10</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#2B54EE]/12 text-[#2B54EE] text-[10px] font-extrabold tabular-nums">v2.11</span>
                 <svg class="w-4 h-4 text-[#2B54EE]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
               </span>
             </button>
@@ -2046,6 +2113,8 @@
     let currentAccount = null, accountRef = null, publicProfilesListenerRef = null;
     const accountAvatarCache = new Map();
     const publicPayPalCache = new Map();
+    const publicProfileMetaCache = new Map();
+    let profileDraftMeta = { handedness: '', courtSide: '', playStyle: '' };
     let currentRoom = DEFAULT_ROOM, timerInterval = null, toastTimeout = null, wakeLockSentinel = null;
     let wakeLockDesired = false;
     let themeMode = 'auto', hapticsEnabled = true, hapticAudioCtx = null;
@@ -2791,11 +2860,43 @@
     }
     function getLocalAccountsMap() { try { return JSON.parse(localStorage.getItem(LOCAL_ACCOUNTS_KEY)||'{}')||{}; } catch(_){ return {}; } }
 
+    const PROFILE_HANDEDNESS_LABELS = { right: 'Rechtshänder', left: 'Linkshänder' };
+    const PROFILE_SIDE_LABELS = { left: 'Links (Revés)', right: 'Rechts (Drive)', both: 'Flexibel' };
+    const PROFILE_STYLE_LABELS = { offensive: 'Offensiv', control: 'Kontrolle', allround: 'Allrounder' };
+    const PROFILE_SHOT_OPTIONS = ['Bandeja', 'Víbora', 'Smash (Por 3)', 'Chiquita', 'Lob', 'Bajada', 'Volley'];
+
+    function normalizeProfileMeta(src) {
+      const s = (src && typeof src === 'object') ? src : {};
+      const racket = String(s.racket || '').trim().slice(0, 40);
+      const handedness = PROFILE_HANDEDNESS_LABELS[s.handedness] ? String(s.handedness) : '';
+      const courtSide = PROFILE_SIDE_LABELS[s.courtSide] ? String(s.courtSide) : '';
+      const playStyle = PROFILE_STYLE_LABELS[s.playStyle] ? String(s.playStyle) : '';
+      const favoriteShot = PROFILE_SHOT_OPTIONS.includes(String(s.favoriteShot || '').trim()) ? String(s.favoriteShot).trim() : '';
+      const motto = String(s.motto || '').trim().slice(0, 60);
+      return { racket, handedness, courtSide, playStyle, favoriteShot, motto };
+    }
+
+    function hasAnyProfileMeta(meta) {
+      if (!meta) return false;
+      return Boolean(meta.racket || meta.handedness || meta.courtSide || meta.playStyle || meta.favoriteShot || meta.motto);
+    }
+
+    function getPlayerProfileMeta(name) {
+      const k = normalizePlayerKey(name);
+      if (!k) return normalizeProfileMeta({});
+      if (currentAccount && normalizePlayerKey(currentAccount.name) === k) {
+        return normalizeProfileMeta(currentAccount);
+      }
+      return normalizeProfileMeta(publicProfileMetaCache.get(k));
+    }
+
     function persistAccountToCloud() {
       if (!currentAccount?.key) return;
       const now = Date.now();
+      const meta = normalizeProfileMeta(currentAccount);
       const payload = {
         ...currentAccount,
+        ...meta,
         avatarDataUrl: currentAccount.avatarDataUrl || '',
         recentRooms: (currentAccount.recentRooms || []).slice(0, 8),
         updatedAt: now
@@ -2804,6 +2905,7 @@
         name: currentAccount.name,
         avatarDataUrl: currentAccount.avatarDataUrl || '',
         paypalHandle: currentAccount.paypalHandle || '',
+        ...meta,
         updatedAt: now
       };
       saveAccountSessionLocal(payload);
@@ -2814,6 +2916,8 @@
       else accountAvatarCache.delete(pKey);
       if (publicProfile.paypalHandle) publicPayPalCache.set(pKey, publicProfile.paypalHandle);
       else publicPayPalCache.delete(pKey);
+      if (hasAnyProfileMeta(meta)) publicProfileMetaCache.set(pKey, meta);
+      else publicProfileMetaCache.delete(pKey);
       if (firebaseDb) {
         try {
           firebaseDb.ref('accounts/' + currentAccount.key).set(payload);
@@ -2830,6 +2934,7 @@
         const all = snap.val();
         accountAvatarCache.clear();
         publicPayPalCache.clear();
+        publicProfileMetaCache.clear();
         if (all && typeof all === 'object') {
           Object.values(all).forEach(prof => {
             if (!prof?.name) return;
@@ -2839,6 +2944,10 @@
             }
             if (typeof prof.paypalHandle === 'string' && prof.paypalHandle.trim()) {
               publicPayPalCache.set(k, prof.paypalHandle.trim());
+            }
+            const meta = normalizeProfileMeta(prof);
+            if (hasAnyProfileMeta(meta)) {
+              publicProfileMetaCache.set(k, meta);
             }
           });
         }
@@ -2861,6 +2970,7 @@
         currentAccount.name = String(r.name || currentAccount.name);
         currentAccount.paypalHandle = String(r.paypalHandle || '');
         if (typeof r.avatarDataUrl === 'string') currentAccount.avatarDataUrl = r.avatarDataUrl;
+        Object.assign(currentAccount, normalizeProfileMeta(r));
         saveAccountSessionLocal(currentAccount);
         syncOwnPayPalIntoRoom(true);
         renderAccountUI();
@@ -2962,6 +3072,45 @@
       syncStandaloneStatusUI();
     }
 
+    function renderAccountProfileMetaUI() {
+      const setBtn = (id, active, compact = false) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const sizeCls = compact ? 'h-9 text-[11px]' : 'h-10 text-xs';
+        el.className = `tap-btn ${sizeCls} rounded-full font-extrabold border ${active ? 'glass-pill-blue' : 'glass-btn-soft text-[#5B6B86]'}`;
+      };
+      setBtn('acc-hand-right', profileDraftMeta.handedness === 'right', false);
+      setBtn('acc-hand-left', profileDraftMeta.handedness === 'left', false);
+      setBtn('acc-side-left', profileDraftMeta.courtSide === 'left', true);
+      setBtn('acc-side-right', profileDraftMeta.courtSide === 'right', true);
+      setBtn('acc-side-both', profileDraftMeta.courtSide === 'both', true);
+      setBtn('acc-style-offensive', profileDraftMeta.playStyle === 'offensive', true);
+      setBtn('acc-style-control', profileDraftMeta.playStyle === 'control', true);
+      setBtn('acc-style-allround', profileDraftMeta.playStyle === 'allround', true);
+
+      const racket = String(document.getElementById('acc-profile-racket')?.value || '').trim();
+      const motto = String(document.getElementById('acc-profile-motto')?.value || '').trim();
+      const mottoEl = document.getElementById('acc-profile-motto-preview');
+      if (mottoEl) {
+        mottoEl.textContent = motto ? `„${motto}“` : '';
+        mottoEl.classList.toggle('hidden', !motto);
+      }
+      const pillsEl = document.getElementById('acc-profile-meta-pills');
+      if (pillsEl) {
+        const pills = [];
+        if (PROFILE_HANDEDNESS_LABELS[profileDraftMeta.handedness]) pills.push(PROFILE_HANDEDNESS_LABELS[profileDraftMeta.handedness]);
+        if (PROFILE_SIDE_LABELS[profileDraftMeta.courtSide]) pills.push(PROFILE_SIDE_LABELS[profileDraftMeta.courtSide]);
+        if (racket) pills.push(racket);
+        pillsEl.innerHTML = pills.map(t => `<span class="px-2.5 py-0.5 rounded-full bg-[#2B54EE]/12 border border-white/80 text-[#2B54EE] text-[10.5px] font-extrabold max-w-[200px] truncate">${escapeHtml(t)}</span>`).join('');
+        pillsEl.classList.toggle('hidden', !pills.length);
+      }
+    }
+
+    function toggleProfileDraftChoice(field, value) {
+      profileDraftMeta[field] = profileDraftMeta[field] === value ? '' : value;
+      renderAccountProfileMetaUI();
+    }
+
     function openAccountModal() {
       const lv = document.getElementById('account-login-view'), pv = document.getElementById('account-profile-view');
       document.getElementById('acc-login-error')?.classList.add('hidden');
@@ -2974,6 +3123,15 @@
         const fallbackHandle = state.paypalHandles?.[normalizePlayerKey(currentAccount.name)] || '';
         document.getElementById('acc-profile-paypal').value = currentAccount.paypalHandle || fallbackHandle;
         document.getElementById('acc-profile-newpin').value = '';
+        const meta = normalizeProfileMeta(currentAccount);
+        profileDraftMeta = { handedness: meta.handedness, courtSide: meta.courtSide, playStyle: meta.playStyle };
+        const racketInp = document.getElementById('acc-profile-racket');
+        const shotSel = document.getElementById('acc-profile-shot');
+        const mottoInp = document.getElementById('acc-profile-motto');
+        if (racketInp) racketInp.value = meta.racket;
+        if (shotSel) shotSel.value = meta.favoriteShot;
+        if (mottoInp) mottoInp.value = meta.motto;
+        renderAccountProfileMetaUI();
         const rc = (currentAccount.recentRooms||[]).length;
         document.getElementById('acc-profile-rooms-info').textContent = `${rc} ${rc===1?'Raum':'Räume'} synchronisiert ✓`;
       } else { lv.classList.remove('hidden'); pv.classList.add('hidden'); }
@@ -3002,6 +3160,7 @@
             pinHash: activeHash,
             paypalHandle: String(existing.paypalHandle || state.paypalHandles?.[normalizePlayerKey(existing.name||cleanName)] || ''),
             avatarDataUrl: String(existing.avatarDataUrl||''),
+            ...normalizeProfileMeta(existing),
             recentRooms: [...new Set([...toArray(existing.recentRooms).map(sanitizeRoomCode), currentRoom, ...getRecentRooms()])].slice(0,8)
           };
         } else {
@@ -3012,6 +3171,7 @@
             pinHash: secureHash,
             paypalHandle: state.paypalHandles?.[normalizePlayerKey(cleanName)]||'',
             avatarDataUrl: '',
+            ...normalizeProfileMeta({}),
             recentRooms: [...new Set([currentRoom, ...getRecentRooms()])].slice(0,8)
           };
         }
@@ -3034,6 +3194,15 @@
       const handle = sanitizePayPalHandle(document.getElementById('acc-profile-paypal').value);
       const pin = String(document.getElementById('acc-profile-newpin').value||'').trim();
       if (pin && !/^\d{4}$/.test(pin)) { showToast('Neue PIN muss 4 Ziffern haben.'); return; }
+      const meta = normalizeProfileMeta({
+        racket: document.getElementById('acc-profile-racket')?.value,
+        handedness: profileDraftMeta.handedness,
+        courtSide: profileDraftMeta.courtSide,
+        playStyle: profileDraftMeta.playStyle,
+        favoriteShot: document.getElementById('acc-profile-shot')?.value,
+        motto: document.getElementById('acc-profile-motto')?.value
+      });
+      Object.assign(currentAccount, meta);
       currentAccount.paypalHandle = handle;
       if (pin) currentAccount.pinHash = await hashPinSecure(pin, currentAccount.key);
       state.paypalHandles[normalizePlayerKey(currentAccount.name)] = handle;
@@ -3341,6 +3510,7 @@
         if (oldPlayerKey !== newPlayerKey) {
           accountAvatarCache.delete(oldPlayerKey);
           publicPayPalCache.delete(oldPlayerKey);
+          publicProfileMetaCache.delete(oldPlayerKey);
         }
 
         // Aktuellen Account aktualisieren & synchronisieren
@@ -4446,7 +4616,34 @@
         : `<div class="glass-pill-blue w-24 h-24 rounded-[28px] flex items-center justify-center text-white font-black text-2xl">${escapeHtml(getInitials(row.name))}</div>`;
 
       document.getElementById('pm-modal-name').textContent=row.name;
+      const pMeta = getPlayerProfileMeta(row.name);
+      const pmMotto = document.getElementById('pm-modal-motto');
+      if (pmMotto) {
+        pmMotto.textContent = pMeta.motto ? `„${pMeta.motto}“` : '';
+        pmMotto.classList.toggle('hidden', !pMeta.motto);
+      }
       document.getElementById('pm-modal-sub').textContent=`${row.played} ${row.played===1?'Match':'Matches'} · ${row.wins} ${row.wins===1?'Sieg':'Siege'} & ${row.losses} ${row.losses===1?'Niederlage':'Niederlagen'}`;
+
+      const bioEl = document.getElementById('pm-modal-bio');
+      if (bioEl) {
+        const bioItems = [];
+        if (pMeta.racket) bioItems.push({ label: 'Schläger', value: pMeta.racket, full: true });
+        if (PROFILE_HANDEDNESS_LABELS[pMeta.handedness]) bioItems.push({ label: 'Schlaghand', value: PROFILE_HANDEDNESS_LABELS[pMeta.handedness] });
+        if (PROFILE_SIDE_LABELS[pMeta.courtSide]) bioItems.push({ label: 'Lieblingsseite', value: PROFILE_SIDE_LABELS[pMeta.courtSide] });
+        if (PROFILE_STYLE_LABELS[pMeta.playStyle]) bioItems.push({ label: 'Spielstil', value: PROFILE_STYLE_LABELS[pMeta.playStyle] });
+        if (pMeta.favoriteShot) bioItems.push({ label: 'Lieblingsschlag', value: pMeta.favoriteShot });
+        if (bioItems.length) {
+          bioEl.classList.remove('hidden');
+          bioEl.innerHTML = `
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#5B6B86]">Padel-Steckbrief</div>
+            <div class="grid grid-cols-2 gap-2">
+              ${bioItems.map(it => `<div class="${it.full ? 'col-span-2' : ''} rounded-2xl bg-white/70 border border-white/80 px-3 py-2 space-y-0.5"><div class="text-[10px] font-extrabold uppercase tracking-wide text-[#5B6B86]">${escapeHtml(it.label)}</div><div class="text-xs font-extrabold text-[#0B1B3D] break-words">${escapeHtml(it.value)}</div></div>`).join('')}
+            </div>`;
+        } else {
+          bioEl.classList.add('hidden');
+          bioEl.innerHTML = '';
+        }
+      }
 
       const histCount = document.getElementById('pm-modal-history-count');
       if (histCount) histCount.textContent = `${pm.length} ${pm.length===1?'Spiel':'Spiele'}`;
