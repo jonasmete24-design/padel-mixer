@@ -1268,40 +1268,25 @@ function switchTab(tab, opts = {}) {
     window.scrollTo(0, 0);
   }
 
-  const applyTabDOM = (useFallbackSlide) => {
-    TAB_ORDER.forEach(t => {
-      const viewEl = document.getElementById('view-'+t);
-      if (viewEl) {
-        viewEl.classList.remove('tab-panel-peek', 'is-swiping', 'tab-anim-left', 'tab-anim-right');
-        viewEl.style.transform = '';
-        viewEl.style.transition = '';
-        viewEl.classList.toggle('hidden', t!==n);
-        if (t === n && changed && useFallbackSlide) {
-          const animCls = nextIdx > prevIdx ? 'tab-anim-right' : 'tab-anim-left';
-          requestAnimationFrame(() => viewEl.classList.add(animCls));
-        }
-      }
-      const b = document.getElementById('bnav-'+t);
-      if (b) {
-        b.classList.toggle('is-glass-active', t===n);
-      }
-    });
-    renderTabContent(n);
-    requestAnimationFrame(() => syncAllLiquidSegmented(true));
-  };
-
-  if (changed && !fromSwipe) {
-    const usedVT = runViewTransition(() => applyTabDOM(false));
-    if (!usedVT) {
-      const activeView = document.getElementById('view-' + n);
-      if (activeView) {
+  TAB_ORDER.forEach(t => {
+    const viewEl = document.getElementById('view-'+t);
+    if (viewEl) {
+      viewEl.classList.remove('tab-panel-peek', 'is-swiping', 'tab-anim-left', 'tab-anim-right');
+      viewEl.style.transform = '';
+      viewEl.style.transition = '';
+      viewEl.classList.toggle('hidden', t!==n);
+      if (t === n && changed && !fromSwipe) {
         const animCls = nextIdx > prevIdx ? 'tab-anim-right' : 'tab-anim-left';
-        requestAnimationFrame(() => activeView.classList.add(animCls));
+        requestAnimationFrame(() => viewEl.classList.add(animCls));
       }
     }
-  } else {
-    applyTabDOM(false);
-  }
+    const b = document.getElementById('bnav-'+t);
+    if (b) {
+      b.classList.toggle('is-glass-active', t===n);
+    }
+  });
+  renderTabContent(n);
+  requestAnimationFrame(() => syncAllLiquidSegmented(true));
 }
 
 function renderAll() {
@@ -2951,14 +2936,19 @@ function syncStandingsViewUI(instant = false) {
 
 function setStandingsView(mode, opts = {}) {
   const fromSwipe = Boolean(opts && opts.fromSwipe);
+  const prev = standingsViewMode;
   const next = (mode === 'alltime' || !hasRunningSession()) ? 'alltime' : 'session';
-  const changed = standingsViewMode !== next;
+  const changed = prev !== next;
   standingsViewMode = next;
   if (changed) triggerHaptic('selection', false);
+  syncStandingsViewUI(false);
   if (changed && !fromSwipe) {
-    runViewTransition(() => syncStandingsViewUI(false));
-  } else {
-    syncStandingsViewUI(false);
+    const targetPanel = document.getElementById(next === 'alltime' ? 'standings-alltime-panel' : 'standings-session-panel');
+    if (targetPanel) {
+      targetPanel.classList.remove('tab-anim-left', 'tab-anim-right');
+      const animCls = next === 'alltime' ? 'tab-anim-right' : 'tab-anim-left';
+      requestAnimationFrame(() => targetPanel.classList.add(animCls));
+    }
   }
 }
 
@@ -4496,6 +4486,7 @@ function initSheetSwipeToDismiss() {
       lastTime: 0,
       vy: 0,
       dy: 0,
+      sheetHeight: 360,
       scrollEl: null
     };
 
@@ -4511,14 +4502,9 @@ function initSheetSwipeToDismiss() {
       rafId = null;
       if (!drag.active || !drag.locked) return;
       const dy = drag.dy;
-      const progress = Math.min(1, dy / 340);
-      if (isLightbox) {
-        const sc = 1 - progress * 0.08;
-        sheet.style.transform = `translate3d(0, ${dy}px, 0) scale3d(${sc.toFixed(3)}, ${sc.toFixed(3)}, 1)`;
-      } else {
-        sheet.style.transform = `translate3d(0, ${dy}px, 0)`;
-      }
-      backdrop.style.opacity = String(Math.max(0.12, 1 - progress * 0.85).toFixed(3));
+      const progress = Math.min(1, dy / drag.sheetHeight);
+      sheet.style.transform = `translate3d(0, ${dy}px, 0)`;
+      backdrop.style.opacity = String(Math.max(0.08, 1 - progress * 0.90).toFixed(3));
     };
 
     const onStart = e => {
@@ -4529,6 +4515,8 @@ function initSheetSwipeToDismiss() {
       if (!fromHandle && scrollEl && scrollEl.scrollTop > 2) return;
 
       const t = e.touches[0];
+      // Sheet-Höhe einmalig bei touchstart cachen (keine Layout-Reads im touchmove)
+      const cachedHeight = Math.max(240, sheet.offsetHeight || Math.round((window.innerHeight || 844) * 0.65));
       drag = {
         active: true,
         locked: false,
@@ -4539,6 +4527,7 @@ function initSheetSwipeToDismiss() {
         lastTime: performance.now(),
         vy: 0,
         dy: 0,
+        sheetHeight: cachedHeight,
         scrollEl
       };
     };
@@ -4594,7 +4583,7 @@ function initSheetSwipeToDismiss() {
       if (shouldClose) {
         sheet.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease';
         backdrop.style.transition = 'opacity 220ms ease';
-        sheet.style.transform = `translate3d(0, ${Math.max(window.innerHeight * 0.65, dy + 180)}px, 0)`;
+        sheet.style.transform = `translate3d(0, ${Math.max(drag.sheetHeight + 60, dy + 180)}px, 0)`;
         sheet.style.opacity = '0';
         backdrop.style.opacity = '0';
         setTimeout(() => {
