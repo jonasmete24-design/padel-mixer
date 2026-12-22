@@ -7,7 +7,7 @@
       document.documentElement.classList.add('dark-glass');
     }
     var m = document.getElementById('meta-theme-color');
-    if (m) m.setAttribute('content', isDark ? '#06080c' : '#0b0f17');
+    if (m) m.setAttribute('content', isDark ? '#000000' : '#050507');
   } catch (_) {}
 })();
 
@@ -63,7 +63,6 @@ let retroDraft = { mode: 'match', target: 'session', sessionDate: '', sessionMod
 let activeBillingEventId = null, billingQrVisible = false, lastRecapArchiveId = null;
 let selectedEventDuration = 90, selectedEventLocation = 'P3 Padel';
 let autoSessionInterval = null;
-let swipeGesture = { active: false, startX: 0, startY: 0, lastX: 0, locked: false, blocked: false };
 
 /* =========================================================================
  * HILFSFUNKTIONEN & PWA MANIFEST
@@ -124,7 +123,7 @@ function syncStandaloneStatusUI() {
   const themeMeta = document.getElementById('meta-theme-color');
   if (themeMeta) {
     const isDark = document.documentElement.classList.contains('dark-glass');
-    themeMeta.setAttribute('content', isDark ? '#06080c' : '#090b10');
+    themeMeta.setAttribute('content', isDark ? '#000000' : '#050507');
   }
 }
 
@@ -1473,12 +1472,37 @@ async function saveRenameOwnPlayer(e) {
       state.currentMatch.bench = (state.currentMatch.bench || []).map(replaceOwn);
     }
 
-    // Gespielte Runden der aktuellen Session & Termine konsistent halten
+    // Gespielte Runden der aktuellen Session, Archiv, All-Time-Korrekturen & Termine konsistent halten
     state.matches.forEach(m => {
       m.teamA = (m.teamA || []).map(replaceOwn);
       m.teamB = (m.teamB || []).map(replaceOwn);
       m.bench = (m.bench || []).map(replaceOwn);
     });
+    (state.archive || []).forEach(arch => {
+      (arch.matches || []).forEach(m => {
+        m.teamA = (m.teamA || []).map(replaceOwn);
+        m.teamB = (m.teamB || []).map(replaceOwn);
+        m.bench = (m.bench || []).map(replaceOwn);
+      });
+    });
+    if (state.allTimeAdjustments && typeof state.allTimeAdjustments === 'object') {
+      if (oldPlayerKey !== newPlayerKey && Object.prototype.hasOwnProperty.call(state.allTimeAdjustments, oldPlayerKey)) {
+        const oldAdj = state.allTimeAdjustments[oldPlayerKey];
+        const existingNew = state.allTimeAdjustments[newPlayerKey];
+        state.allTimeAdjustments[newPlayerKey] = existingNew
+          ? {
+              name: newName,
+              winsDelta: (Number(existingNew.winsDelta) || 0) + (Number(oldAdj.winsDelta) || 0),
+              lossesDelta: (Number(existingNew.lossesDelta) || 0) + (Number(oldAdj.lossesDelta) || 0),
+              diffDelta: (Number(existingNew.diffDelta) || 0) + (Number(oldAdj.diffDelta) || 0),
+              hidden: Boolean(existingNew.hidden || oldAdj.hidden)
+            }
+          : { ...oldAdj, name: newName };
+        delete state.allTimeAdjustments[oldPlayerKey];
+      } else if (Object.prototype.hasOwnProperty.call(state.allTimeAdjustments, newPlayerKey)) {
+        state.allTimeAdjustments[newPlayerKey].name = newName;
+      }
+    }
     (state.events || []).forEach(ev => {
       (ev.responses || []).forEach(r => {
         if (!r.isGuest && normalizePlayerKey(r.name) === oldPlayerKey) r.name = newName;
@@ -1524,7 +1548,7 @@ async function saveRenameOwnPlayer(e) {
     persistAccountToCloud();
     subscribeToAccountCloud(newAccKey);
 
-    saveState(['players', 'currentMatch', 'matches', 'events', 'paypalHandles']);
+    saveState(['players', 'currentMatch', 'matches', 'archive', 'allTimeAdjustments', 'events', 'paypalHandles']);
     closeRenameOwnPlayerModal();
     renderAll();
     showToast(`Dein Name wurde zu "${newName}" geändert ✓`);

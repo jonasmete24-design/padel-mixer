@@ -2,9 +2,10 @@
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
 
-  /* Reines OLED-Schwarz + iOS Liquid Glass Tokens */
+  /* Atmosphärischer Graphit-/Mitternachts-Ton (Glas-Modus) + iOS Liquid Glass Tokens */
   --lg-bg-deep: #050507;
-  --lg-bg-mid: #0A0A0C;
+  --lg-bg-mid: #141c2e;
+  --lg-bg-bottom: #0b101c;
   --lg-text-primary: #ffffff;
   --lg-text-secondary: rgba(255, 255, 255, 0.72);
   --lg-text-muted: rgba(255, 255, 255, 0.48);
@@ -43,10 +44,11 @@
   color-scheme: dark;
 }
 
-/* Noch tieferes OLED-Schwarz im expliziten Dunkel-Modus */
+/* Reines OLED-Tiefschwarz im expliziten Tiefschwarz-Modus */
 html.dark-glass {
-  --lg-bg-deep: #050507;
-  --lg-bg-mid: #08080A;
+  --lg-bg-deep: #000000;
+  --lg-bg-mid: #000000;
+  --lg-bg-bottom: #000000;
 }
 
 /* Anti-FOUC: Verhindert kurzes Aufblitzen versteckter Modals vor Tailwind-Init */
@@ -158,16 +160,46 @@ html.is-standalone .ios-status-scrim {
   display: block;
 }
 
-/* Ruhiger, reiner OLED-Schwarz-Hintergrund (#050507 bis #0A0A0C) */
+/* Atmosphärischer Glas-Hintergrund (Graphit/Mitternacht mit subtilen Orbs) vs. reines OLED-Schwarz */
 .liquid-ambient-bg {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background: linear-gradient(180deg, var(--lg-bg-deep) 0%, var(--lg-bg-mid) 52%, var(--lg-bg-deep) 100%);
+  background: linear-gradient(180deg, var(--lg-bg-deep) 0%, var(--lg-bg-mid) 46%, var(--lg-bg-bottom, var(--lg-bg-deep)) 100%);
+  transition: background-color 240ms ease;
 }
 .ambient-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(72px);
+  opacity: 0.72;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+.ambient-orb-1 {
+  width: 280px;
+  height: 280px;
+  top: -70px;
+  left: -60px;
+  background: radial-gradient(circle, rgba(72, 132, 255, 0.24) 0%, rgba(72, 132, 255, 0) 72%);
+}
+.ambient-orb-2 {
+  width: 260px;
+  height: 260px;
+  top: 28%;
+  right: -85px;
+  background: radial-gradient(circle, rgba(30, 170, 82, 0.18) 0%, rgba(30, 170, 82, 0) 72%);
+}
+.ambient-orb-3 {
+  width: 300px;
+  height: 300px;
+  bottom: -90px;
+  left: 18%;
+  background: radial-gradient(circle, rgba(110, 152, 255, 0.16) 0%, rgba(110, 152, 255, 0) 72%);
+}
+html.dark-glass .ambient-orb {
   display: none;
 }
 

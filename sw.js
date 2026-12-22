@@ -1,4 +1,4 @@
-const CACHE_NAME = 'berlinistan-padel-v1';
+const CACHE_NAME = 'berlinistan-padel-v2';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
@@ -42,7 +42,30 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Externe Requests nicht abfangen
+  // Statische CDN-Assets (Tailwind CSS & QRCode.js) per Stale-While-Revalidate cachen
+  const isCacheableCdnAsset =
+    url.hostname === 'cdn.tailwindcss.com' ||
+    (url.hostname === 'cdnjs.cloudflare.com' && url.pathname.includes('qrcode.min.js'));
+  if (isCacheableCdnAsset) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(cache =>
+        cache.match(event.request).then(cached => {
+          const networkFetch = fetch(event.request)
+            .then(response => {
+              if (response && (response.ok || response.type === 'opaque')) {
+                cache.put(event.request, response.clone());
+              }
+              return response;
+            })
+            .catch(() => cached || Response.error());
+          return cached || networkFetch;
+        })
+      )
+    );
+    return;
+  }
+
+  // Sonstige externe Requests nicht abfangen
   if (url.origin !== self.location.origin) return;
 
   // Großes App-Icon direkt aus dem Cache bedienen (inkl. ?v=2 Query)
