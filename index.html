@@ -117,9 +117,9 @@
       </header>
     </div>
 
-    <main class="px-3.5 pt-3 space-y-4">
+    <main id="main-tab-viewport" class="tab-viewport px-3.5 pt-3 space-y-4">
       <!-- TAB 1: MATCH -->
-      <section id="view-match" class="space-y-4">
+      <section id="view-match" class="tab-panel space-y-4">
         <div id="smart-start-banner" class="hidden pt-card lg-tint-court p-4"></div>
 
         <!-- LOBBY VIEW -->
@@ -314,7 +314,7 @@
       </section>
 
       <!-- TAB 2: TABELLE -->
-      <section id="view-standings" class="space-y-5 hidden">
+      <section id="view-standings" class="tab-panel space-y-5 hidden">
         <div class="px-1 pt-1">
           <h1 class="lg-screen-title">RANGLISTE</h1>
         </div>
@@ -343,7 +343,8 @@
           <span class="lg-btn-primary px-3.5 py-1 rounded-full text-[11px] font-medium shrink-0">VS</span>
         </button>
 
-        <div id="standings-session-panel" class="space-y-4">
+        <div id="standings-subtab-viewport" class="subtab-viewport">
+          <div id="standings-session-panel" class="subtab-panel space-y-4">
           <div class="space-y-2.5">
             <div class="flex items-end justify-between gap-2 px-1">
               <div>
@@ -365,7 +366,7 @@
           </div>
         </div>
 
-        <div id="standings-alltime-panel" class="hidden space-y-5">
+        <div id="standings-alltime-panel" class="subtab-panel hidden space-y-5">
           <div class="space-y-2.5">
             <div class="flex items-end justify-between gap-2 px-1">
               <div>
@@ -409,10 +410,11 @@
             <div id="archive-list-container" class="space-y-2.5"></div>
           </div>
         </div>
+        </div>
       </section>
 
       <!-- TAB 3: PLANEN -->
-      <section id="view-plan" class="space-y-5 hidden min-h-[calc(100vh+2px)]">
+      <section id="view-plan" class="tab-panel space-y-5 hidden min-h-[calc(100vh+2px)]">
         <div class="flex items-end justify-between gap-3 px-1 pt-1">
           <div>
             <h1 class="lg-screen-title">TERMINE</h1>
@@ -472,8 +474,8 @@
   <!-- MODALS & BOTTOM SHEETS -->
   <!-- Spieler Bottom-Sheet -->
   <div id="players-sheet-modal" onclick="if (event.target === this) closePlayersSheet()" class="pt-modal-backdrop hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="liquid-modal-sheet w-full max-w-[438px] max-h-[85vh] rounded-t-[24px] sm:rounded-[24px] p-5 space-y-3.5 overflow-y-auto" style="padding-bottom:calc(22px + var(--sab));">
-      <div class="sheet-grabber sm:hidden"></div>
+    <div class="liquid-modal-sheet w-full max-w-[438px] max-h-[85vh] rounded-t-[24px] sm:rounded-[24px] p-5 space-y-3.5 overflow-y-auto" style="padding-bottom:calc(22px + var(--sab));" data-swipe-close="closePlayersSheet">
+      <div class="sheet-drag-handle pt-0.5 pb-1"><div class="sheet-grabber !mb-0"></div></div>
       <div class="flex items-center justify-between">
         <div class="flex items-baseline gap-2.5">
           <h3 class="lg-section-title">Spieler</h3>
@@ -595,7 +597,7 @@
   <div id="player-matches-modal" onclick="if (event.target === this) closePlayerMatchesModal()" class="pt-modal-backdrop hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="liquid-modal-sheet ios-profile-sheet w-full max-w-[448px] rounded-t-[24px] sm:rounded-[24px] flex flex-col overflow-hidden" data-swipe-close="closePlayerMatchesModal">
       <div class="sheet-drag-handle shrink-0 px-5 pt-3 pb-2.5 flex flex-col">
-        <div class="sheet-grabber sm:hidden"></div>
+        <div class="sheet-grabber"></div>
         <div class="flex items-center justify-between">
           <span id="pm-modal-scope-pill" class="lg-badge px-3 py-1 rounded-full text-[11px] font-medium uppercase tracking-wider">Spielerprofil</span>
           <button type="button" onclick="closePlayerMatchesModal()" aria-label="Schließen" class="icon-circle-btn !w-9 !h-9 lg-text-sec tap-btn">
@@ -651,10 +653,13 @@
 
   <!-- Avatar Vollbild-Lightbox -->
   <div id="avatar-lightbox-modal" onclick="if (event.target === this) closeAvatarLightbox()" class="pt-modal-backdrop hidden fixed inset-0 z-[80] !bg-black/85 flex flex-col items-center justify-center p-5">
+    <div class="sheet-drag-handle absolute left-1/2 -translate-x-1/2 px-6 py-2" style="top:calc(12px + var(--sat));" aria-hidden="true">
+      <div class="sheet-grabber !mb-0"></div>
+    </div>
     <button type="button" onclick="closeAvatarLightbox()" aria-label="Schließen" class="tap-btn absolute right-5 w-10 h-10 rounded-full lg-btn-glass text-white flex items-center justify-center" style="top:calc(18px + var(--sat));">
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
     </button>
-    <div class="flex flex-col items-center gap-4 max-w-[360px] w-full">
+    <div class="lightbox-drag-content flex flex-col items-center gap-4 max-w-[360px] w-full" data-swipe-close="closeAvatarLightbox">
       <div id="avatar-lightbox-content" class="w-64 h-64 rounded-[36px] overflow-hidden shadow-2xl border border-white/30 flex items-center justify-center"></div>
       <div id="avatar-lightbox-name" class="text-white text-lg font-medium tracking-tight"></div>
     </div>
@@ -662,9 +667,9 @@
 
   <!-- Nachträglich Match / Session hinzufügen Modal -->
   <div id="retro-modal" onclick="if (event.target === this) closeRetroModal()" class="pt-modal-backdrop hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="liquid-modal-sheet w-full max-w-[438px] max-h-[90vh] rounded-t-[24px] sm:rounded-[24px] flex flex-col overflow-hidden">
-      <div class="shrink-0 px-5 pt-4 pb-3 space-y-3 border-b border-white/15">
-        <div class="sheet-grabber sm:hidden !mb-0"></div>
+    <div class="liquid-modal-sheet w-full max-w-[438px] max-h-[90vh] rounded-t-[24px] sm:rounded-[24px] flex flex-col overflow-hidden" data-swipe-close="closeRetroModal">
+      <div class="sheet-drag-handle shrink-0 px-5 pt-4 pb-3 space-y-3 border-b border-white/15">
+        <div class="sheet-grabber !mb-0"></div>
         <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="text-base font-medium text-white">Nachträglich hinzufügen</h3>
@@ -793,9 +798,9 @@
 
   <!-- Ewige Tabelle bearbeiten Modal -->
   <div id="edit-alltime-modal" onclick="if (event.target === this) closeEditAllTimeModal()" class="pt-modal-backdrop hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="liquid-modal-sheet w-full max-w-[438px] max-h-[86vh] rounded-t-[24px] sm:rounded-[24px] flex flex-col overflow-hidden">
-      <div class="shrink-0 px-5 pt-4 pb-2.5 space-y-3 border-b border-white/15">
-        <div class="sheet-grabber sm:hidden !mb-0"></div>
+    <div class="liquid-modal-sheet w-full max-w-[438px] max-h-[86vh] rounded-t-[24px] sm:rounded-[24px] flex flex-col overflow-hidden" data-swipe-close="closeEditAllTimeModal">
+      <div class="sheet-drag-handle shrink-0 px-5 pt-4 pb-2.5 space-y-3 border-b border-white/15">
+        <div class="sheet-grabber !mb-0"></div>
         <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="text-base font-medium text-white">Ewige Tabelle bearbeiten</h3>
@@ -821,8 +826,8 @@
 
   <!-- Neuer Termin Modal -->
   <div id="event-modal" onclick="if (event.target === this) closeEventModal()" class="pt-modal-backdrop hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="liquid-modal-sheet w-full max-w-[438px] rounded-t-[24px] sm:rounded-[24px] p-5 space-y-4" style="padding-bottom:calc(22px + var(--sab));">
-      <div class="sheet-grabber sm:hidden"></div>
+    <div class="liquid-modal-sheet w-full max-w-[438px] rounded-t-[24px] sm:rounded-[24px] p-5 space-y-4" style="padding-bottom:calc(22px + var(--sab));" data-swipe-close="closeEventModal">
+      <div class="sheet-drag-handle pt-0.5 pb-1"><div class="sheet-grabber !mb-0"></div></div>
       <div class="flex items-center justify-between">
         <h3 class="text-base font-medium text-white">Neuer Termin</h3>
         <button type="button" onclick="closeEventModal()" aria-label="Schließen" class="icon-circle-btn !w-8 !h-8 lg-text-sec">
@@ -862,8 +867,8 @@
 
   <!-- Platzkosten / Billing Modal -->
   <div id="billing-modal" onclick="if (event.target === this) closeBillingModal()" style="padding-top:calc(16px + var(--sat));" class="pt-modal-backdrop hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center px-3.5 pb-4 sm:p-4">
-    <div class="liquid-modal-sheet lg-tint-billing w-full max-w-[438px] max-h-[84dvh] rounded-[24px] p-5 flex flex-col gap-3.5 overflow-y-auto">
-      <div class="sheet-grabber sm:hidden"></div>
+    <div class="liquid-modal-sheet lg-tint-billing w-full max-w-[438px] max-h-[84dvh] rounded-[24px] p-5 flex flex-col gap-3.5 overflow-y-auto" data-swipe-close="closeBillingModal">
+      <div class="sheet-drag-handle pt-0.5 pb-1"><div class="sheet-grabber !mb-0"></div></div>
       <div class="flex items-start justify-between gap-2">
         <div>
           <h3 class="text-base font-medium text-white">Platzkosten</h3>
@@ -953,7 +958,7 @@
   <div id="h2h-modal" onclick="if (event.target === this) closeH2HModal()" class="pt-modal-backdrop hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="liquid-modal-sheet lg-tint-trophy ios-profile-sheet w-full max-w-[448px] rounded-t-[24px] sm:rounded-[24px] flex flex-col overflow-hidden" data-swipe-close="closeH2HModal">
       <div class="sheet-drag-handle shrink-0 px-5 pt-3 pb-2.5 flex flex-col">
-        <div class="sheet-grabber sm:hidden"></div>
+        <div class="sheet-grabber"></div>
         <div class="flex items-center justify-between">
           <span class="lg-badge px-3 py-1 rounded-full text-[11px] font-medium uppercase tracking-wider">Head-to-Head</span>
           <button type="button" onclick="closeH2HModal()" aria-label="Schließen" class="icon-circle-btn !w-9 !h-9 lg-text-sec tap-btn">
@@ -1005,7 +1010,7 @@
   <div id="account-modal" onclick="if (event.target === this) closeAccountModal()" class="pt-modal-backdrop hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="liquid-modal-sheet ios-profile-sheet w-full max-w-[448px] rounded-t-[24px] sm:rounded-[24px] flex flex-col overflow-hidden" data-swipe-close="closeAccountModal">
       <div class="sheet-drag-handle shrink-0 px-5 pt-3 pb-2.5 flex flex-col">
-        <div class="sheet-grabber sm:hidden"></div>
+        <div class="sheet-grabber"></div>
         <div class="flex items-center justify-between">
           <h3 id="acc-modal-title" class="text-xs font-medium uppercase tracking-wider lg-text-sec">Mein Profil &amp; Einstellungen</h3>
           <button type="button" onclick="closeAccountModal()" aria-label="Schließen" class="icon-circle-btn !w-9 !h-9 lg-text-sec tap-btn">

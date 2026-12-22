@@ -27,12 +27,12 @@
   --font-display: "Bebas Neue", Impact, "Arial Narrow", sans-serif;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
 
-  /* Einheitliches iOS-Motion-System */
-  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Einheitliches iOS-Motion-System (60fps Spring) */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur-fast: 160ms;
   --dur-base: 280ms;
-  --dur-sheet: 380ms;
+  --dur-sheet: 340ms;
 
   /* Legacy-Aliases auf das zentrale Motion-System */
   --ios-spring: var(--ease-spring);
@@ -198,6 +198,7 @@ html.is-standalone .ios-status-scrim {
   z-index: 35;
   padding: calc(10px + var(--sat)) 14px 6px;
   pointer-events: none;
+  view-transition-name: app-header;
 }
 
 .pt-header {
@@ -239,6 +240,7 @@ html.is-standalone .ios-status-scrim {
   border-radius: 24px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
   transform: translateZ(0);
+  contain: layout style;
 }
 
 /* Dezent getönte Fokus-Glaskarten */
@@ -258,6 +260,7 @@ html.is-standalone .ios-status-scrim {
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 20px;
   box-shadow: none;
+  contain: layout style;
 }
 
 /* Segmented-Schiene ohne Außenrahmen */
@@ -301,6 +304,7 @@ html.is-standalone .ios-status-scrim {
   overflow: hidden;
   backdrop-filter: blur(20px) saturate(160%);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
+  contain: layout style;
 }
 .ios-group > *,
 .ios-list > * {
@@ -424,18 +428,27 @@ select.ios-field-input option {
     inset 0 -1px 2px rgba(255, 255, 255, 0.18),
     0 4px 14px rgba(0, 0, 0, 0.28),
     0 0 12px rgba(255, 255, 255, 0.12);
-  transform: translate3d(0, 0, 0);
+  transform: translate3d(var(--seg-x, 0px), 0, 0) scale3d(var(--seg-sx, 1), var(--seg-sy, 1), 1);
   transition:
-    transform 320ms cubic-bezier(0.32, 0.72, 0, 1),
-    width 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 180ms ease;
-  will-change: transform, width;
+  will-change: transform;
 }
 .liquid-seg-thumb.is-ready {
   opacity: 1;
 }
-.liquid-seg-thumb.no-anim {
+.liquid-seg-thumb.no-anim,
+.liquid-seg-thumb.is-dragging {
   transition: none !important;
+}
+.liquid-seg-thumb.is-morphing {
+  animation: segThumbMorph 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes segThumbMorph {
+  0%   { transform: translate3d(var(--seg-x, 0px), 0, 0) scale3d(1, 1, 1); }
+  36%  { transform: translate3d(var(--seg-x, 0px), 0, 0) scale3d(1.09, 0.93, 1); }
+  74%  { transform: translate3d(var(--seg-x, 0px), 0, 0) scale3d(0.985, 1.015, 1); }
+  100% { transform: translate3d(var(--seg-x, 0px), 0, 0) scale3d(1, 1, 1); }
 }
 .liquid-seg-btn {
   position: relative;
@@ -816,43 +829,52 @@ input[type="date"].glass-date::-webkit-calendar-picker-indicator {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   transition: transform var(--dur-sheet) var(--ease-spring), opacity var(--dur-base) var(--ease-snappy);
+  view-transition-name: bottom-dock;
 }
 body.is-keyboard-open .bottom-nav,
 body.modal-open .bottom-nav {
   display: none !important;
 }
 
-/* Gleitende aktive Specular-Glas-Pill mit Spring-Physik */
+/* Gleitende aktive Specular-Glas-Pill mit Spring-Physik & 1:1 Swipe-Tracking */
 .bnav-liquid-pill {
   position: absolute;
   top: 6px;
   bottom: 6px;
   left: 6px;
   width: calc((100% - 24px) / 3);
-  transform: translate3d(calc(var(--nav-idx, 0) * (100% + 6px)), 0, 0);
-  transition: transform var(--dur-sheet) var(--ease-spring);
+  transform: translate3d(calc(var(--nav-progress, var(--nav-idx, 0)) * (100% + 6px)), 0, 0);
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
   z-index: 0;
   will-change: transform;
+}
+.bnav-liquid-pill.is-dragging {
+  transition: none !important;
 }
 .bnav-liquid-pill-inner {
   width: 100%;
   height: 100%;
   border-radius: 9999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.10) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.10) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.36);
   box-shadow:
     0 6px 20px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.46);
-  transform: scale3d(1, 1, 1);
+    inset 0 1px 0 rgba(255, 255, 255, 0.50);
+  transform: scale3d(var(--pill-sx, 1), var(--pill-sy, 1), 1);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bnav-liquid-pill.is-dragging .bnav-liquid-pill-inner {
+  transition: none !important;
 }
 .bnav-liquid-pill-inner.is-morphing {
-  animation: liquidPillMorph var(--dur-base) var(--ease-spring);
+  animation: liquidPillMorph 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes liquidPillMorph {
-  0% { transform: scale3d(1, 1, 1); }
-  42% { transform: scale3d(1.04, 0.96, 1); }
+  0%   { transform: scale3d(1, 1, 1); }
+  35%  { transform: scale3d(1.12, 0.92, 1); }
+  72%  { transform: scale3d(0.98, 1.02, 1); }
   100% { transform: scale3d(1, 1, 1); }
 }
 
@@ -899,7 +921,75 @@ body.modal-open .bottom-nav {
   opacity: 0.85;
 }
 
-/* Sanfte Tab-View Übergänge */
+/* 1:1 Swipe-Viewport für Haupt-Tabs & Standings Sub-Tabs (touch-action: pan-y) */
+.tab-viewport {
+  position: relative;
+  overflow-x: clip;
+  touch-action: pan-y;
+}
+.tab-panel {
+  position: relative;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.tab-panel.is-swiping {
+  will-change: transform;
+}
+.tab-panel-peek {
+  display: block !important;
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.subtab-viewport {
+  position: relative;
+  overflow-x: clip;
+  touch-action: pan-y;
+}
+.subtab-panel {
+  position: relative;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.subtab-panel.is-swiping {
+  will-change: transform;
+}
+.subtab-panel-peek {
+  display: block !important;
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Native View Transitions (Lobby <-> Live, Tab-Klicks, Akkordeons) */
+@keyframes vtFadeIn {
+  from { opacity: 0; transform: scale3d(0.985, 0.985, 1); }
+  to   { opacity: 1; transform: scale3d(1, 1, 1); }
+}
+@keyframes vtFadeOut {
+  from { opacity: 1; transform: scale3d(1, 1, 1); }
+  to   { opacity: 0; transform: scale3d(0.985, 0.985, 1); }
+}
+::view-transition-old(root) {
+  animation: 180ms cubic-bezier(0.22, 1, 0.36, 1) both vtFadeOut;
+}
+::view-transition-new(root) {
+  animation: 240ms cubic-bezier(0.22, 1, 0.36, 1) both vtFadeIn;
+}
+::view-transition-group(app-header),
+::view-transition-group(bottom-dock) {
+  animation: none;
+}
+
+/* Sanfte Tab-View Übergänge (Fallback ohne View Transitions) */
 @keyframes tabSlideFromRight {
   0% { opacity: 0; transform: translate3d(16px, 0, 0); }
   100% { opacity: 1; transform: translate3d(0, 0, 0); }
@@ -910,11 +1000,9 @@ body.modal-open .bottom-nav {
 }
 .tab-anim-right {
   animation: tabSlideFromRight var(--dur-base) var(--ease-spring) both;
-  will-change: transform, opacity;
 }
 .tab-anim-left {
   animation: tabSlideFromLeft var(--dur-base) var(--ease-spring) both;
-  will-change: transform, opacity;
 }
 
 /* Knackiger Scale-Pulse bei jeder Punktänderung & Scoring-Ball-Rückfedern */
@@ -975,7 +1063,9 @@ body.modal-open .bottom-nav {
   -webkit-backdrop-filter: blur(12px) saturate(160%);
   opacity: 1;
   transition: opacity var(--dur-base) var(--ease-spring);
-  will-change: opacity;
+}
+.pt-modal-backdrop.is-dragging {
+  transition: none !important;
 }
 .pt-modal-backdrop.is-entering,
 .pt-modal-backdrop.is-closing {
@@ -999,7 +1089,21 @@ body.modal-open .bottom-nav {
   transition:
     transform var(--dur-sheet) var(--ease-spring),
     opacity var(--dur-base) var(--ease-spring);
-  will-change: transform, opacity;
+}
+.liquid-modal-sheet.is-dragging,
+.lightbox-drag-content.is-dragging {
+  transition: none !important;
+  will-change: transform;
+}
+.lightbox-drag-content {
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: transform var(--dur-sheet) var(--ease-spring), opacity var(--dur-base) var(--ease-spring);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.sheet-drag-handle {
+  touch-action: none;
+  cursor: grab;
 }
 
 @media (max-width: 639px) {
@@ -1028,10 +1132,10 @@ body.modal-open .bottom-nav {
 }
 
 .sheet-grabber {
-  width: 40px;
+  width: 38px;
   height: 4px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.32);
   margin: 0 auto 10px;
   flex-shrink: 0;
 }

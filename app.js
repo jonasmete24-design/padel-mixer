@@ -180,7 +180,8 @@ function toggleHaptics() {
   hapticsEnabled = !hapticsEnabled;
   try { localStorage.setItem(HAPTIC_PREF_KEY, hapticsEnabled ? '1' : '0'); } catch (_) {}
   if (hapticsEnabled) triggerHaptic('point', false);
-  renderAll();
+  renderSettingsIndicators();
+  renderMatch();
   showToast(hapticsEnabled ? 'Haptik-Feedback aktiviert ✓' : 'Haptik-Feedback ausgeschaltet');
 }
 
@@ -421,23 +422,49 @@ function syncLiquidSegmented(container, instant = false) {
   const w = activeBtn.offsetWidth;
   const x = activeBtn.offsetLeft;
   if (!w) return;
+  const prevX = thumb.dataset.segX;
   const shouldSnap = instant || !thumb.dataset.positioned;
+  thumb.classList.remove('is-dragging');
+  thumb.style.setProperty('--seg-sx', '1');
+  thumb.style.setProperty('--seg-sy', '1');
   if (shouldSnap) {
     thumb.classList.add('no-anim');
     thumb.style.width = `${w}px`;
-    thumb.style.transform = `translate3d(${x}px, 0, 0)`;
+    thumb.style.setProperty('--seg-x', `${x}px`);
     void thumb.offsetWidth;
     thumb.classList.remove('no-anim');
     thumb.dataset.positioned = '1';
   } else {
     thumb.style.width = `${w}px`;
-    thumb.style.transform = `translate3d(${x}px, 0, 0)`;
+    thumb.style.setProperty('--seg-x', `${x}px`);
+    if (prevX !== undefined && Number(prevX) !== x) {
+      triggerElementClassAnim(thumb, 'is-morphing');
+    }
   }
+  thumb.dataset.segX = String(x);
   thumb.classList.add('is-ready');
 }
 
 function syncAllLiquidSegmented(instant = false, root = document) {
   (root || document).querySelectorAll('.liquid-segmented').forEach(seg => syncLiquidSegmented(seg, instant));
+}
+
+/* Sanfte View Transitions (mit sauberem Fallback & reduced-motion Schutz) */
+function runViewTransition(updateFn) {
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typeof document.startViewTransition !== 'function' || reduceMotion) {
+    updateFn();
+    return false;
+  }
+  try {
+    document.startViewTransition(() => {
+      updateFn();
+    });
+    return true;
+  } catch (_) {
+    updateFn();
+    return false;
+  }
 }
 
 function openModalAnimated(id) {
@@ -447,10 +474,15 @@ function openModalAnimated(id) {
     clearTimeout(modalCloseTimers.get(id));
     modalCloseTimers.delete(id);
   }
-  const sheet = el.querySelector('.liquid-modal-sheet');
+  el.classList.remove('is-dragging');
+  el.style.opacity = '';
+  el.style.transition = '';
+  const sheet = el.querySelector('.liquid-modal-sheet, .lightbox-drag-content');
   if (sheet) {
+    sheet.classList.remove('is-dragging');
     sheet.style.transition = '';
     sheet.style.transform = '';
+    sheet.style.opacity = '';
   }
   el.classList.remove('is-closing', 'hidden');
   el.classList.add('is-entering');
@@ -470,10 +502,15 @@ function closeModalAnimated(id) {
   if (ae && el.contains(ae) && typeof ae.blur === 'function') {
     try { ae.blur(); } catch (_) {}
   }
-  const sheet = el.querySelector('.liquid-modal-sheet');
+  el.classList.remove('is-dragging');
+  el.style.opacity = '';
+  el.style.transition = '';
+  const sheet = el.querySelector('.liquid-modal-sheet, .lightbox-drag-content');
   if (sheet) {
+    sheet.classList.remove('is-dragging');
     sheet.style.transition = '';
     sheet.style.transform = '';
+    sheet.style.opacity = '';
   }
   el.classList.remove('is-entering');
   el.classList.add('is-closing');
@@ -484,7 +521,7 @@ function closeModalAnimated(id) {
     el.classList.remove('is-closing');
     modalCloseTimers.delete(id);
     syncBodyModalScrollLock();
-  }, reduceMotion ? 20 : 380);
+  }, reduceMotion ? 20 : 340);
   modalCloseTimers.set(id, t);
 }
 
@@ -1166,9 +1203,40 @@ function logoutAccount(silent = false) {
 /* =========================================================================
  * NAVIGATION & RENDERING (Mit iOS Liquid-Glass Übergängen)
  * ========================================================================= */
-function switchTab(tab) {
+function renderTabContent(tab) {
+  if (tab === 'match') {
+    ensureCurrentMatch(false);
+    renderSmartStartBanner();
+    renderPlayers();
+    renderMatch();
+    renderRotation();
+  } else if (tab === 'standings') {
+    renderStandings();
+  } else if (tab === 'plan') {
+    renderPlan();
+  }
+}
+
+function renderSettingsIndicators() {
+  const hp = document.getElementById('settings-haptics-label');
+  if (hp) {
+    hp.textContent = hapticsEnabled ? 'Aktiv ✓' : 'Aus';
+    hp.style.color = hapticsEnabled ? '#1eaa52' : 'rgba(255,255,255,0.55)';
+  }
+  const wl = document.getElementById('settings-wakelock-label');
+  const wd = document.getElementById('wakelock-dot');
+  const on = Boolean(wakeLockSentinel);
+  if (wl) {
+    wl.textContent = on ? 'Aktiv' : 'Aus';
+    wl.style.color = on ? '#1eaa52' : 'rgba(255,255,255,0.55)';
+  }
+  if (wd) wd.classList.toggle('hidden', !on);
+}
+
+function switchTab(tab, opts = {}) {
   const n = (tab==='players'||tab==='rotation') ? 'match' : tab;
   if (!TAB_ORDER.includes(n)) return;
+  const fromSwipe = Boolean(opts && opts.fromSwipe);
   const prevIdx = TAB_ORDER.indexOf(activeTab);
   const nextIdx = TAB_ORDER.indexOf(n);
   const changed = prevIdx !== nextIdx;
@@ -1180,8 +1248,17 @@ function switchTab(tab) {
 
   // Gleitende Liquid-Glass-Kapsel im Bottom-Dock animieren
   const nav = document.getElementById('bottom-tab-nav');
+  const pill = document.getElementById('bnav-liquid-pill');
   const pillInner = document.getElementById('bnav-liquid-pill-inner');
-  if (nav) nav.style.setProperty('--nav-idx', String(nextIdx));
+  if (pill) {
+    pill.classList.remove('is-dragging');
+    pill.style.removeProperty('--pill-sx');
+    pill.style.removeProperty('--pill-sy');
+  }
+  if (nav) {
+    nav.style.setProperty('--nav-idx', String(nextIdx));
+    nav.style.setProperty('--nav-progress', String(nextIdx));
+  }
   if (pillInner && changed) {
     triggerElementClassAnim(pillInner, 'is-morphing');
     triggerHaptic('selection', false);
@@ -1191,51 +1268,47 @@ function switchTab(tab) {
     window.scrollTo(0, 0);
   }
 
-  TAB_ORDER.forEach(t => {
-    const viewEl = document.getElementById('view-'+t);
-    if (viewEl) {
-      viewEl.classList.toggle('hidden', t!==n);
-      viewEl.classList.remove('tab-anim-left', 'tab-anim-right');
-      if (t === n && changed) {
+  const applyTabDOM = (useFallbackSlide) => {
+    TAB_ORDER.forEach(t => {
+      const viewEl = document.getElementById('view-'+t);
+      if (viewEl) {
+        viewEl.classList.remove('tab-panel-peek', 'is-swiping', 'tab-anim-left', 'tab-anim-right');
+        viewEl.style.transform = '';
+        viewEl.style.transition = '';
+        viewEl.classList.toggle('hidden', t!==n);
+        if (t === n && changed && useFallbackSlide) {
+          const animCls = nextIdx > prevIdx ? 'tab-anim-right' : 'tab-anim-left';
+          requestAnimationFrame(() => viewEl.classList.add(animCls));
+        }
+      }
+      const b = document.getElementById('bnav-'+t);
+      if (b) {
+        b.classList.toggle('is-glass-active', t===n);
+      }
+    });
+    renderTabContent(n);
+    requestAnimationFrame(() => syncAllLiquidSegmented(true));
+  };
+
+  if (changed && !fromSwipe) {
+    const usedVT = runViewTransition(() => applyTabDOM(false));
+    if (!usedVT) {
+      const activeView = document.getElementById('view-' + n);
+      if (activeView) {
         const animCls = nextIdx > prevIdx ? 'tab-anim-right' : 'tab-anim-left';
-        requestAnimationFrame(() => {
-          viewEl.classList.add(animCls);
-        });
+        requestAnimationFrame(() => activeView.classList.add(animCls));
       }
     }
-    const b = document.getElementById('bnav-'+t);
-    if (b) {
-      b.classList.toggle('is-glass-active', t===n);
-    }
-  });
-
-  // Rendert gezielt nur den aktiven Tab für verzögerungsfreie 120fps-Tab-Übergänge
-  if (n === 'match') {
-    ensureCurrentMatch(false);
-    renderSmartStartBanner();
-    renderPlayers();
-    renderMatch();
-    renderRotation();
-  } else if (n === 'standings') {
-    renderStandings();
-  } else if (n === 'plan') {
-    renderPlan();
+  } else {
+    applyTabDOM(false);
   }
-  requestAnimationFrame(() => syncAllLiquidSegmented(true));
 }
 
 function renderAll() {
   renderAccountUI(); renderSmartStartBanner(); renderPlayers(); renderMatch(); renderRotation(); renderStandings(); renderPlan();
   if (activeBillingEventId) renderBillingModal();
   applyThemeMode();
-  const hp = document.getElementById('settings-haptics-label');
-  if (hp) {
-    hp.textContent = hapticsEnabled ? 'Aktiv ✓' : 'Aus';
-    hp.style.color = hapticsEnabled ? '#1eaa52' : 'rgba(255,255,255,0.55)';
-  }
-  const wl = document.getElementById('settings-wakelock-label'), wd = document.getElementById('wakelock-dot'), on = Boolean(wakeLockSentinel);
-  if (wl) { wl.textContent = on ? 'Aktiv' : 'Aus'; wl.style.color = on ? '#1eaa52' : 'rgba(255,255,255,0.55)'; }
-  if (wd) wd.classList.toggle('hidden', !on);
+  renderSettingsIndicators();
 }
 
 function renderSmartStartBanner() {
@@ -1253,9 +1326,14 @@ function renderSmartStartBanner() {
  * ========================================================================= */
 function setGameMode(mode) {
   if (!requireLoggedIn()) return;
-  state.gameMode = mode==='bo3'?'bo3':'mix';
+  const next = mode==='bo3'?'bo3':'mix';
+  if (state.gameMode === next) return;
+  state.gameMode = next;
+  triggerHaptic('selection', false);
   saveState('gameMode');
-  renderAll();
+  renderPlayers();
+  renderMatch();
+  renderRotation();
 }
 
 function renderPlayers() {
@@ -1307,7 +1385,7 @@ function addPlayer(raw) {
   }
   const inBo3MidSeries = state.gameMode === 'bo3' && state.currentMatch && ((state.currentMatch.setsA || 0) > 0 || (state.currentMatch.setsB || 0) > 0);
   if (state.currentMatch?.status==='ready' && !inBo3MidSeries) { state.currentMatch=null; ensureCurrentMatch(true); }
-  saveState(['players', 'currentMatch']); renderAll(); return true;
+  saveState(['players', 'currentMatch']); renderPlayers(); renderMatch(); renderRotation(); return true;
 }
 
 function togglePlayerActive(id) {
@@ -1318,7 +1396,7 @@ function togglePlayerActive(id) {
   triggerHaptic('selection', false);
   const inBo3MidSeries = state.gameMode === 'bo3' && state.currentMatch && ((state.currentMatch.setsA || 0) > 0 || (state.currentMatch.setsB || 0) > 0);
   if (state.currentMatch?.status==='ready' && !inBo3MidSeries) { state.currentMatch=null; ensureCurrentMatch(true); }
-  saveState(['players', 'currentMatch']); renderAll();
+  saveState(['players', 'currentMatch']); renderPlayers(); renderMatch(); renderRotation();
 }
 
 function removePlayer(id, ev) {
@@ -1330,7 +1408,7 @@ function removePlayer(id, ev) {
   state.players = state.players.filter(x=>x.id!==id);
   const inBo3MidSeries = state.gameMode === 'bo3' && state.currentMatch && ((state.currentMatch.setsA || 0) > 0 || (state.currentMatch.setsB || 0) > 0);
   if (state.currentMatch?.status==='ready' && !inBo3MidSeries) { state.currentMatch=null; ensureCurrentMatch(true); }
-  saveState(['players', 'currentMatch']); renderAll();
+  saveState(['players', 'currentMatch']); renderPlayers(); renderMatch(); renderRotation();
 }
 
 function openRenameOwnPlayerModal(id, ev) {
@@ -1887,7 +1965,9 @@ function handleStartSession() {
     state.currentMatch.timer={running:true,startedAt:getNow(),elapsedMs:0};
   }
   standingsViewMode = 'session';
-  saveState(['previewSeed', 'currentMatch']); switchTab('match'); if (fresh) showToast('Session gestartet!');
+  saveState(['previewSeed', 'currentMatch']);
+  runViewTransition(() => switchTab('match', { fromSwipe: true }));
+  if (fresh) showToast('Session gestartet!');
 }
 
 function reshuffleCurrentReadyMatch() {
@@ -1896,7 +1976,7 @@ function reshuffleCurrentReadyMatch() {
     return showToast('Teams können mitten in einer Best-of-3-Serie nicht gemischt werden.');
   }
   state.previewSeed++; state.currentMatch=null; ensureCurrentMatch(true);
-  saveState(['previewSeed', 'currentMatch']); renderAll();
+  saveState(['previewSeed', 'currentMatch']); renderMatch(); renderRotation();
 }
 
 function reshuffleNextPreview() {
@@ -1948,7 +2028,7 @@ function startCurrentMatch() {
   if(!state.currentMatch)return;
   state.currentMatch.status='live';
   state.currentMatch.timer={running:true,startedAt:getNow(),elapsedMs:getElapsed(state.currentMatch)};
-  saveState('currentMatch'); renderAll();
+  saveState('currentMatch'); renderMatch(); renderRotation();
 }
 
 function toggleMatchTimerPause() {
@@ -2216,8 +2296,10 @@ function saveQuickScore(){
 
 function togglePlayedRoundsAccordion(){
   playedRoundsExpanded=!playedRoundsExpanded;
-  document.getElementById('rotation-history-container').classList.toggle('hidden',!playedRoundsExpanded);
-  document.getElementById('played-rounds-chevron').classList.toggle('is-open',playedRoundsExpanded);
+  runViewTransition(() => {
+    document.getElementById('rotation-history-container').classList.toggle('hidden',!playedRoundsExpanded);
+    document.getElementById('played-rounds-chevron').classList.toggle('is-open',playedRoundsExpanded);
+  });
 }
 
 function getPlayedDuoKeys() {
@@ -2851,14 +2933,33 @@ function syncStandingsViewUI(instant = false) {
       requestAnimationFrame(() => syncLiquidSegmented(switchEl, instant || wasHidden));
     }
   }
-  document.getElementById('standings-session-panel')?.classList.toggle('hidden', all);
-  document.getElementById('standings-alltime-panel')?.classList.toggle('hidden', !all);
+  const sp = document.getElementById('standings-session-panel');
+  const ap = document.getElementById('standings-alltime-panel');
+  if (sp) {
+    sp.classList.remove('subtab-panel-peek', 'is-swiping');
+    sp.style.transform = '';
+    sp.style.transition = '';
+    sp.classList.toggle('hidden', all);
+  }
+  if (ap) {
+    ap.classList.remove('subtab-panel-peek', 'is-swiping');
+    ap.style.transform = '';
+    ap.style.transition = '';
+    ap.classList.toggle('hidden', !all);
+  }
 }
 
-function setStandingsView(mode) {
-  standingsViewMode = (mode === 'alltime' || !hasRunningSession()) ? 'alltime' : 'session';
-  syncStandingsViewUI(false);
-  renderStandings();
+function setStandingsView(mode, opts = {}) {
+  const fromSwipe = Boolean(opts && opts.fromSwipe);
+  const next = (mode === 'alltime' || !hasRunningSession()) ? 'alltime' : 'session';
+  const changed = standingsViewMode !== next;
+  standingsViewMode = next;
+  if (changed) triggerHaptic('selection', false);
+  if (changed && !fromSwipe) {
+    runViewTransition(() => syncStandingsViewUI(false));
+  } else {
+    syncStandingsViewUI(false);
+  }
 }
 
 function handleStandingsRowClick(el){if(el?.dataset?.playerKey)openPlayerMatchesModal(el.dataset.playerKey,el.dataset.alltime==='1');}
@@ -2870,7 +2971,7 @@ function toggleArchiveExpand(archId) {
     expandedArchiveId = archId;
     archiveDetailTab = 'table';
   }
-  renderStandings();
+  runViewTransition(() => renderStandings());
 }
 
 function setArchiveDetailTab(archId, tab, ev) {
@@ -3582,7 +3683,10 @@ function endSession(){
     }
     state.matches=[];state.currentMatch=null;
     saveState(['archive', 'matches', 'currentMatch']);
-    renderAll();switchTab('match');
+    runViewTransition(() => {
+      renderAll();
+      switchTab('match', { fromSwipe: true });
+    });
     if(a)openSessionRecapModal(a);
   }finally{isEndingSession=false;}
 }
@@ -3652,7 +3756,7 @@ function saveNewEvent(){
     responses:[{name:currentAccount.name,status:'yes',isGuest:false,addedBy:currentAccount.key}],
     billing:{totalPrice:0,payerName:'',paid:{}}
   });
-  saveState('events');closeEventModal();renderAll();showToast('Termin erstellt');
+  saveState('events');closeEventModal();renderPlan();renderSmartStartBanner();showToast('Termin erstellt');
 }
 
 function setOwnEventResponse(id,st){
@@ -3670,7 +3774,7 @@ function setOwnEventResponse(id,st){
   } else {
     ev.responses.push({name:currentAccount.name,status:st,isGuest:false,addedBy:currentAccount.key});
   }
-  saveState('events');renderAll();
+  saveState('events');renderPlan();renderSmartStartBanner();
 }
 
 function handleAddEventGuest(e, explicitId) {
@@ -3695,7 +3799,8 @@ function handleAddEventGuest(e, explicitId) {
   syncBottomNavVisibility();
   if (typeof window.__syncKeyboardState === 'function') window.__syncKeyboardState(400);
   saveState('events');
-  renderAll();
+  renderPlan();
+  renderSmartStartBanner();
   showToast(`Gast "${guestName}" hinzugefügt`);
 }
 
@@ -3711,7 +3816,8 @@ function removeEventGuest(eventId, guestName) {
   }
   ev.responses = ev.responses.filter(r => !(r.isGuest && normalizePlayerKey(r.name) === k));
   saveState('events');
-  renderAll();
+  renderPlan();
+  renderSmartStartBanner();
 }
 
 function applyEventPlayersToSession(id,auto){
@@ -3735,7 +3841,7 @@ function applyEventPlayersToSession(id,auto){
 function deleteEvent(id){
   if(!requireLoggedIn()||!requireTwoTapConfirm('de_'+id,'Nochmal tippen zum Löschen'))return;
   state.events=state.events.filter(e=>e.id!==id);
-  saveState('events');renderAll();
+  saveState('events');renderPlan();renderSmartStartBanner();
 }
 
 function renderPlan(){
@@ -3922,9 +4028,9 @@ async function requestWakeLockSilent() {
     wakeLockSentinel = await navigator.wakeLock.request('screen');
     wakeLockSentinel.addEventListener('release', () => {
       wakeLockSentinel = null;
-      renderAll();
+      renderSettingsIndicators();
     });
-    renderAll();
+    renderSettingsIndicators();
   } catch (_) {}
 }
 
@@ -3933,7 +4039,7 @@ async function toggleWakeLock(){
     wakeLockDesired = false;
     try { localStorage.removeItem(WAKELOCK_PREF_KEY); } catch(_){}
     if (wakeLockSentinel) { try{await wakeLockSentinel.release();}catch(_){} wakeLockSentinel=null; }
-    renderAll();
+    renderSettingsIndicators();
     showToast('Display-Wachhalten deaktiviert');
     return;
   }
@@ -3942,8 +4048,8 @@ async function toggleWakeLock(){
     wakeLockDesired = true;
     try { localStorage.setItem(WAKELOCK_PREF_KEY, '1'); } catch(_){}
     wakeLockSentinel=await navigator.wakeLock.request('screen');
-    wakeLockSentinel.addEventListener('release',()=>{wakeLockSentinel=null;renderAll();});
-    renderAll();showToast('Display bleibt wach ✓');
+    wakeLockSentinel.addEventListener('release',()=>{wakeLockSentinel=null;renderSettingsIndicators();});
+    renderSettingsIndicators();showToast('Display bleibt wach ✓');
   }catch(_){
     wakeLockDesired = false;
     showToast('Konnte Display-Sperre nicht aktivieren.');
@@ -3994,68 +4100,523 @@ function checkAutoSessionSchedule(){
   });
 }
 
+/* 60fps 1:1 Horizontal-Swipe für Haupt-Tabs (Match <-> Tabelle <-> Planen)
+ * & Edge-bewusste Sub-Tabs (Session <-> Ewige Tabelle) mit synchronem Pill-Morphing */
 function initTabSwipeNavigation(){
-  const main=document.querySelector('main'); if(!main)return;
-  main.addEventListener('touchstart',e=>{
-    if(e.touches.length!==1||e.target.closest('.pt-modal-backdrop:not(.hidden),#login-gate-screen:not(.hidden),input,textarea,select,label.padel-ball-btn,.overflow-x-auto')){swipeGesture.active=false;return;}
-    const t=e.touches[0];
-    swipeGesture={active:true,startX:t.clientX,startY:t.clientY,lastX:t.clientX,locked:false};
-  },{passive:true});
-  main.addEventListener('touchmove',e=>{
-    if(!swipeGesture.active||e.touches.length!==1)return;
-    const t=e.touches[0],dx=t.clientX-swipeGesture.startX,dy=t.clientY-swipeGesture.startY;
-    swipeGesture.lastX=t.clientX;
-    if(!swipeGesture.locked&&(Math.abs(dx)>12||Math.abs(dy)>12)){
-      if(Math.abs(dy)>Math.abs(dx)*1.3){swipeGesture.active=false;return;}
-      swipeGesture.locked=true;
-      main.style.transition='none';
-    }
-    if(swipeGesture.locked){
-      main.style.transform=`translate3d(${Math.max(-68,Math.min(68,dx*0.32))}px,0,0)`;
-    }
-  },{passive:true});
-  const end=()=>{
-    if(!swipeGesture.active)return;
-    const dx=swipeGesture.lastX-swipeGesture.startX,lk=swipeGesture.locked;
-    swipeGesture.active=false;swipeGesture.locked=false;
-    main.style.transition='transform 0.3s var(--ios-sheet)';
-    main.style.transform='';
-    if(!lk||Math.abs(dx)<60)return;
-    const i=TAB_ORDER.indexOf(activeTab),ni=dx<0?i+1:i-1;
-    if(ni>=0&&ni<TAB_ORDER.length)switchTab(TAB_ORDER[ni]);
+  const main = document.getElementById('main-tab-viewport') || document.querySelector('main');
+  if (!main) return;
+
+  const SPRING = 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)';
+  let rafId = null;
+  let snapTimer = null;
+
+  let g = {
+    active: false,
+    locked: false,
+    mode: 'main', // 'main' | 'subtab'
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    prevX: 0,
+    lastTime: 0,
+    vx: 0,
+    width: 390,
+    curIdx: 0,
+    peekIdx: -1,
+    curEl: null,
+    peekEl: null,
+    segThumb: null,
+    segX0: 0,
+    segX1: 0
   };
-  main.addEventListener('touchend',end,{passive:true});
-  main.addEventListener('touchcancel',end,{passive:true});
+
+  const resetPanels = () => {
+    if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
+    TAB_ORDER.forEach(t => {
+      const el = document.getElementById('view-' + t);
+      if (!el) return;
+      el.classList.remove('tab-panel-peek', 'is-swiping');
+      el.style.transition = '';
+      el.style.transform = '';
+      el.classList.toggle('hidden', t !== activeTab);
+    });
+    const sp = document.getElementById('standings-session-panel');
+    const ap = document.getElementById('standings-alltime-panel');
+    if (sp && ap) {
+      const all = !hasRunningSession() || standingsViewMode === 'alltime';
+      [sp, ap].forEach(p => {
+        p.classList.remove('subtab-panel-peek', 'is-swiping');
+        p.style.transition = '';
+        p.style.transform = '';
+      });
+      sp.classList.toggle('hidden', all);
+      ap.classList.toggle('hidden', !all);
+    }
+    const pill = document.getElementById('bnav-liquid-pill');
+    const nav = document.getElementById('bottom-tab-nav');
+    if (pill) {
+      pill.classList.remove('is-dragging');
+      pill.style.removeProperty('--pill-sx');
+      pill.style.removeProperty('--pill-sy');
+    }
+    if (nav) {
+      const idx = TAB_ORDER.indexOf(activeTab);
+      nav.style.setProperty('--nav-idx', String(idx));
+      nav.style.setProperty('--nav-progress', String(idx));
+    }
+    if (g.segThumb) {
+      g.segThumb.classList.remove('is-dragging');
+      g.segThumb.style.setProperty('--seg-sx', '1');
+      g.segThumb.style.setProperty('--seg-sy', '1');
+    }
+  };
+
+  const isScrollableXTarget = target => {
+    const scroller = target?.closest?.('.overflow-x-auto');
+    if (!scroller) return false;
+    return scroller.scrollWidth > scroller.clientWidth + 4;
+  };
+
+  const setupSubtabPeek = (dir) => {
+    // dir: -1 => swipe left (Session -> Alltime), +1 => swipe right (Alltime -> Session)
+    const sp = document.getElementById('standings-session-panel');
+    const ap = document.getElementById('standings-alltime-panel');
+    const sw = document.getElementById('standings-view-switch');
+    const btnS = document.getElementById('standings-tab-session');
+    const btnA = document.getElementById('standings-tab-alltime');
+    if (!sp || !ap || !sw || !btnS || !btnA) return false;
+
+    const fromAll = standingsViewMode === 'alltime';
+    g.curIdx = fromAll ? 1 : 0;
+    g.peekIdx = fromAll ? 0 : 1;
+    g.curEl = fromAll ? ap : sp;
+    g.peekEl = fromAll ? sp : ap;
+    g.width = Math.max(240, document.getElementById('standings-subtab-viewport')?.clientWidth || main.clientWidth || 360);
+    g.segThumb = sw.querySelector('.liquid-seg-thumb');
+    g.segX0 = btnS.offsetLeft;
+    g.segX1 = btnA.offsetLeft;
+
+    g.curEl.classList.add('is-swiping');
+    g.curEl.style.transition = 'none';
+    g.peekEl.classList.remove('hidden');
+    g.peekEl.classList.add('subtab-panel-peek', 'is-swiping');
+    g.peekEl.style.transition = 'none';
+    if (g.segThumb) g.segThumb.classList.add('is-dragging');
+    return true;
+  };
+
+  const setupMainPeek = (dx) => {
+    const curIdx = TAB_ORDER.indexOf(activeTab);
+    const wantIdx = dx < 0 ? curIdx + 1 : curIdx - 1;
+    const validNeighbor = wantIdx >= 0 && wantIdx < TAB_ORDER.length;
+    g.curIdx = curIdx;
+    g.peekIdx = validNeighbor ? wantIdx : -1;
+    g.width = Math.max(260, main.clientWidth || window.innerWidth || 390);
+    g.curEl = document.getElementById('view-' + TAB_ORDER[curIdx]);
+    g.peekEl = validNeighbor ? document.getElementById('view-' + TAB_ORDER[wantIdx]) : null;
+
+    if (g.curEl) {
+      g.curEl.classList.add('is-swiping');
+      g.curEl.style.transition = 'none';
+    }
+    if (g.peekEl) {
+      renderTabContent(TAB_ORDER[wantIdx]);
+      g.peekEl.classList.remove('hidden', 'tab-anim-left', 'tab-anim-right');
+      g.peekEl.classList.add('tab-panel-peek', 'is-swiping');
+      g.peekEl.style.transition = 'none';
+    }
+    const pill = document.getElementById('bnav-liquid-pill');
+    if (pill) pill.classList.add('is-dragging');
+  };
+
+  const applyFrame = () => {
+    rafId = null;
+    if (!g.active || !g.locked) return;
+    const rawDx = g.lastX - g.startX;
+    const w = g.width;
+
+    if (g.mode === 'subtab') {
+      // Session (0) -> Alltime (1): rawDx < 0; Alltime (1) -> Session (0): rawDx > 0
+      const isLeft = g.curIdx === 0;
+      let dx = rawDx;
+      if (isLeft && dx > 0) dx = dx * 0.22;
+      if (!isLeft && dx < 0) dx = dx * 0.22;
+      dx = Math.max(-w, Math.min(w, dx));
+      const basePeek = isLeft ? w : -w;
+      if (g.curEl) g.curEl.style.transform = `translate3d(${dx}px, 0, 0)`;
+      if (g.peekEl) g.peekEl.style.transform = `translate3d(${basePeek + dx}px, 0, 0)`;
+
+      const progress = Math.max(0, Math.min(1, g.curIdx - dx / w));
+      if (g.segThumb) {
+        const segX = g.segX0 + (g.segX1 - g.segX0) * progress;
+        const stretch = Math.min(0.10, Math.abs(dx / w) * 0.14);
+        g.segThumb.style.setProperty('--seg-x', `${segX.toFixed(1)}px`);
+        g.segThumb.style.setProperty('--seg-sx', String((1 + stretch).toFixed(3)));
+        g.segThumb.style.setProperty('--seg-sy', String((1 - stretch * 0.45).toFixed(3)));
+      }
+      return;
+    }
+
+    // Main-Tab 1:1 tracking
+    const wantIdx = rawDx < 0 ? g.curIdx + 1 : g.curIdx - 1;
+    if (wantIdx !== g.peekIdx && wantIdx >= 0 && wantIdx < TAB_ORDER.length) {
+      if (g.peekEl) {
+        g.peekEl.classList.remove('tab-panel-peek', 'is-swiping');
+        g.peekEl.classList.add('hidden');
+        g.peekEl.style.transform = '';
+      }
+      g.peekIdx = wantIdx;
+      g.peekEl = document.getElementById('view-' + TAB_ORDER[wantIdx]);
+      if (g.peekEl) {
+        renderTabContent(TAB_ORDER[wantIdx]);
+        g.peekEl.classList.remove('hidden', 'tab-anim-left', 'tab-anim-right');
+        g.peekEl.classList.add('tab-panel-peek', 'is-swiping');
+        g.peekEl.style.transition = 'none';
+      }
+    }
+
+    const atEdge = (rawDx > 0 && g.curIdx === 0) || (rawDx < 0 && g.curIdx === TAB_ORDER.length - 1);
+    const dx = atEdge ? rawDx * 0.24 : Math.max(-w, Math.min(w, rawDx));
+    if (g.curEl) g.curEl.style.transform = `translate3d(${dx}px, 0, 0)`;
+    if (g.peekEl && !atEdge) {
+      const basePeek = g.peekIdx > g.curIdx ? w : -w;
+      g.peekEl.style.transform = `translate3d(${basePeek + dx}px, 0, 0)`;
+    }
+
+    const nav = document.getElementById('bottom-tab-nav');
+    const pill = document.getElementById('bnav-liquid-pill');
+    if (nav) {
+      const rawProgress = g.curIdx - dx / w;
+      const clampedProgress = Math.max(-0.14, Math.min(TAB_ORDER.length - 1 + 0.14, rawProgress));
+      nav.style.setProperty('--nav-progress', clampedProgress.toFixed(4));
+    }
+    if (pill) {
+      const stretch = Math.min(0.11, Math.abs(dx / w) * 0.16);
+      pill.style.setProperty('--pill-sx', String((1 + stretch).toFixed(3)));
+      pill.style.setProperty('--pill-sy', String((1 - stretch * 0.45).toFixed(3)));
+    }
+  };
+
+  main.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    if (e.target.closest('.pt-modal-backdrop:not(.hidden),#login-gate-screen:not(.hidden),input,textarea,select,label.padel-ball-btn,.liquid-segmented')) {
+      g.active = false;
+      return;
+    }
+    if (isScrollableXTarget(e.target)) {
+      g.active = false;
+      return;
+    }
+    if (snapTimer) resetPanels();
+    const t = e.touches[0];
+    const now = performance.now();
+    g = {
+      active: true,
+      locked: false,
+      mode: 'main',
+      startX: t.clientX,
+      startY: t.clientY,
+      lastX: t.clientX,
+      prevX: t.clientX,
+      lastTime: now,
+      vx: 0,
+      width: Math.max(260, main.clientWidth || window.innerWidth || 390),
+      curIdx: TAB_ORDER.indexOf(activeTab),
+      peekIdx: -1,
+      curEl: null,
+      peekEl: null,
+      segThumb: null,
+      segX0: 0,
+      segX1: 0
+    };
+  }, { passive: true });
+
+  main.addEventListener('touchmove', e => {
+    if (!g.active || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const now = performance.now();
+    const dt = Math.max(8, now - g.lastTime);
+    const instVx = (t.clientX - g.lastX) / dt;
+    g.vx = g.vx * 0.55 + instVx * 0.45;
+    g.prevX = g.lastX;
+    g.lastX = t.clientX;
+    g.lastTime = now;
+
+    const dx = t.clientX - g.startX;
+    const dy = t.clientY - g.startY;
+
+    if (!g.locked) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+        g.active = false;
+        return;
+      }
+      g.locked = true;
+      // Edge-bewusste Sub-Tab-Entscheidung im Tabelle-Tab
+      const canSubtabSwipe = activeTab === 'standings' && hasRunningSession();
+      const subSwipeLeft = canSubtabSwipe && standingsViewMode === 'session' && dx < 0;
+      const subSwipeRight = canSubtabSwipe && standingsViewMode === 'alltime' && dx > 0;
+      if (subSwipeLeft || subSwipeRight) {
+        g.mode = 'subtab';
+        if (!setupSubtabPeek(dx < 0 ? -1 : 1)) {
+          g.mode = 'main';
+          setupMainPeek(dx);
+        }
+      } else {
+        g.mode = 'main';
+        setupMainPeek(dx);
+      }
+    }
+
+    if (!rafId) {
+      rafId = requestAnimationFrame(applyFrame);
+    }
+  }, { passive: true });
+
+  const endSwipe = () => {
+    if (!g.active) return;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    const wasLocked = g.locked;
+    const dx = g.lastX - g.startX;
+    const vx = g.vx;
+    const w = g.width;
+    g.active = false;
+    g.locked = false;
+    if (!wasLocked) return;
+
+    const fastFlick = Math.abs(vx) > 0.42 && Math.abs(dx) > 20 && (Math.sign(vx) === Math.sign(dx));
+    const farEnough = Math.abs(dx) > w * 0.25;
+
+    if (g.mode === 'subtab') {
+      const isLeft = g.curIdx === 0;
+      const rightDir = (isLeft && dx < 0) || (!isLeft && dx > 0);
+      const shouldCommit = rightDir && (farEnough || fastFlick);
+      const targetOut = isLeft ? -w : w;
+      const basePeek = isLeft ? w : -w;
+
+      if (g.curEl) {
+        g.curEl.style.transition = SPRING;
+        g.curEl.style.transform = shouldCommit ? `translate3d(${targetOut}px, 0, 0)` : 'translate3d(0, 0, 0)';
+      }
+      if (g.peekEl) {
+        g.peekEl.style.transition = SPRING;
+        g.peekEl.style.transform = shouldCommit ? 'translate3d(0, 0, 0)' : `translate3d(${basePeek}px, 0, 0)`;
+      }
+      if (g.segThumb) {
+        g.segThumb.classList.remove('is-dragging');
+        g.segThumb.style.setProperty('--seg-sx', '1');
+        g.segThumb.style.setProperty('--seg-sy', '1');
+        const nextIdx = shouldCommit ? g.peekIdx : g.curIdx;
+        g.segThumb.style.setProperty('--seg-x', `${nextIdx === 0 ? g.segX0 : g.segX1}px`);
+      }
+
+      if (shouldCommit) {
+        standingsViewMode = g.peekIdx === 1 ? 'alltime' : 'session';
+        triggerHaptic('selection', false);
+        const all = standingsViewMode === 'alltime';
+        document.getElementById('standings-tab-session').className = `liquid-seg-btn ${!all ? 'is-active' : ''}`.trim();
+        document.getElementById('standings-tab-alltime').className = `liquid-seg-btn ${all ? 'is-active' : ''}`.trim();
+      }
+
+      snapTimer = setTimeout(() => {
+        snapTimer = null;
+        resetPanels();
+        syncStandingsViewUI(true);
+      }, 320);
+      return;
+    }
+
+    // Main-Tab release
+    const hasNeighbor = g.peekIdx >= 0 && g.peekIdx < TAB_ORDER.length && g.peekEl;
+    const rightDir = hasNeighbor && ((g.peekIdx > g.curIdx && dx < 0) || (g.peekIdx < g.curIdx && dx > 0));
+    const shouldCommit = rightDir && (farEnough || fastFlick);
+    const targetTabIdx = shouldCommit ? g.peekIdx : g.curIdx;
+    const targetOut = g.peekIdx > g.curIdx ? -w : w;
+    const basePeek = g.peekIdx > g.curIdx ? w : -w;
+
+    if (g.curEl) {
+      g.curEl.style.transition = SPRING;
+      g.curEl.style.transform = shouldCommit ? `translate3d(${targetOut}px, 0, 0)` : 'translate3d(0, 0, 0)';
+    }
+    if (g.peekEl) {
+      g.peekEl.style.transition = SPRING;
+      g.peekEl.style.transform = shouldCommit ? 'translate3d(0, 0, 0)' : `translate3d(${basePeek}px, 0, 0)`;
+    }
+
+    const nav = document.getElementById('bottom-tab-nav');
+    const pill = document.getElementById('bnav-liquid-pill');
+    if (pill) {
+      pill.classList.remove('is-dragging');
+      pill.style.removeProperty('--pill-sx');
+      pill.style.removeProperty('--pill-sy');
+    }
+    if (nav) {
+      nav.style.setProperty('--nav-idx', String(targetTabIdx));
+      nav.style.setProperty('--nav-progress', String(targetTabIdx));
+    }
+
+    if (shouldCommit) {
+      activeTab = TAB_ORDER[targetTabIdx];
+      TAB_ORDER.forEach(t => {
+        document.getElementById('bnav-' + t)?.classList.toggle('is-glass-active', t === activeTab);
+      });
+      triggerHaptic('selection', false);
+    }
+
+    snapTimer = setTimeout(() => {
+      snapTimer = null;
+      resetPanels();
+      if (shouldCommit) {
+        if (window.scrollY > 4) window.scrollTo(0, 0);
+        requestAnimationFrame(() => syncAllLiquidSegmented(true));
+      }
+    }, 320);
+  };
+
+  main.addEventListener('touchend', endSwipe, { passive: true });
+  main.addEventListener('touchcancel', endSwipe, { passive: true });
 }
 
-/* Native iOS Swipe-Down-Geste zum Herunterziehen der großen Profil-Sheets */
+/* Native iOS 1:1 Swipe-Down-to-Close für alle Bottom-Sheets & Avatar-Lightbox */
 function initSheetSwipeToDismiss() {
-  document.querySelectorAll('.liquid-modal-sheet[data-swipe-close]').forEach(sheet => {
-    const handle = sheet.querySelector('.sheet-drag-handle') || sheet;
-    let drag = { active: false, startY: 0, dy: 0 };
-    handle.addEventListener('touchstart', e => {
-      if (e.touches.length !== 1) return;
-      drag = { active: true, startY: e.touches[0].clientY, dy: 0 };
-      sheet.style.transition = 'none';
-    }, { passive: true });
-    handle.addEventListener('touchmove', e => {
-      if (!drag.active || e.touches.length !== 1) return;
-      drag.dy = Math.max(0, e.touches[0].clientY - drag.startY);
-      sheet.style.transform = `translate3d(0, ${drag.dy}px, 0)`;
-    }, { passive: true });
-    const finishDrag = () => {
-      if (!drag.active) return;
-      drag.active = false;
-      sheet.style.transition = 'transform 0.34s var(--ios-sheet)';
-      if (drag.dy > 105) {
-        const fnName = sheet.getAttribute('data-swipe-close');
-        if (fnName && typeof window[fnName] === 'function') window[fnName]();
+  document.querySelectorAll('[data-swipe-close]').forEach(sheet => {
+    const backdrop = sheet.closest('.pt-modal-backdrop');
+    if (!backdrop) return;
+    const isLightbox = sheet.classList.contains('lightbox-drag-content');
+    const fnName = sheet.getAttribute('data-swipe-close');
+    let rafId = null;
+
+    let drag = {
+      active: false,
+      locked: false,
+      fromHandle: false,
+      startX: 0,
+      startY: 0,
+      lastY: 0,
+      lastTime: 0,
+      vy: 0,
+      dy: 0,
+      scrollEl: null
+    };
+
+    const getScrollContainer = (target) => {
+      if (isLightbox) return null;
+      const inner = target?.closest?.('.overflow-y-auto');
+      if (inner && sheet.contains(inner)) return inner;
+      if (sheet.classList.contains('overflow-y-auto')) return sheet;
+      return sheet.querySelector('.overflow-y-auto');
+    };
+
+    const applyDragFrame = () => {
+      rafId = null;
+      if (!drag.active || !drag.locked) return;
+      const dy = drag.dy;
+      const progress = Math.min(1, dy / 340);
+      if (isLightbox) {
+        const sc = 1 - progress * 0.08;
+        sheet.style.transform = `translate3d(0, ${dy}px, 0) scale3d(${sc.toFixed(3)}, ${sc.toFixed(3)}, 1)`;
       } else {
+        sheet.style.transform = `translate3d(0, ${dy}px, 0)`;
+      }
+      backdrop.style.opacity = String(Math.max(0.12, 1 - progress * 0.85).toFixed(3));
+    };
+
+    const onStart = e => {
+      if (e.touches.length !== 1) return;
+      if (e.target.closest('input, textarea, select')) return;
+      const fromHandle = Boolean(e.target.closest('.sheet-drag-handle, .sheet-grabber')) || isLightbox;
+      const scrollEl = getScrollContainer(e.target);
+      if (!fromHandle && scrollEl && scrollEl.scrollTop > 2) return;
+
+      const t = e.touches[0];
+      drag = {
+        active: true,
+        locked: false,
+        fromHandle,
+        startX: t.clientX,
+        startY: t.clientY,
+        lastY: t.clientY,
+        lastTime: performance.now(),
+        vy: 0,
+        dy: 0,
+        scrollEl
+      };
+    };
+
+    const onMove = e => {
+      if (!drag.active || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const now = performance.now();
+      const dt = Math.max(8, now - drag.lastTime);
+      const instVy = (t.clientY - drag.lastY) / dt;
+      drag.vy = drag.vy * 0.55 + instVy * 0.45;
+      drag.lastY = t.clientY;
+      drag.lastTime = now;
+
+      const dx = t.clientX - drag.startX;
+      const rawDy = t.clientY - drag.startY;
+
+      if (!drag.locked) {
+        if (Math.abs(rawDy) < 6 && Math.abs(dx) < 6) return;
+        // Wenn nach oben gezogen wird oder horizontal -> natives Scrollen nicht blockieren!
+        if (rawDy <= 0 || Math.abs(dx) > rawDy * 1.15) {
+          drag.active = false;
+          return;
+        }
+        if (!drag.fromHandle && drag.scrollEl && drag.scrollEl.scrollTop > 2) {
+          drag.active = false;
+          return;
+        }
+        drag.locked = true;
+        sheet.classList.add('is-dragging');
+        backdrop.classList.add('is-dragging');
+      }
+
+      if (e.cancelable) e.preventDefault();
+      drag.dy = Math.max(0, rawDy);
+      if (!rafId) rafId = requestAnimationFrame(applyDragFrame);
+    };
+
+    const onEnd = () => {
+      if (!drag.active) return;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      const wasLocked = drag.locked;
+      const dy = drag.dy;
+      const vy = drag.vy;
+      drag.active = false;
+      drag.locked = false;
+      if (!wasLocked) return;
+
+      sheet.classList.remove('is-dragging');
+      backdrop.classList.remove('is-dragging');
+
+      const shouldClose = dy >= 90 || (dy > 28 && vy > 0.45);
+      if (shouldClose) {
+        sheet.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease';
+        backdrop.style.transition = 'opacity 220ms ease';
+        sheet.style.transform = `translate3d(0, ${Math.max(window.innerHeight * 0.65, dy + 180)}px, 0)`;
+        sheet.style.opacity = '0';
+        backdrop.style.opacity = '0';
+        setTimeout(() => {
+          if (fnName && typeof window[fnName] === 'function') window[fnName]();
+        }, 160);
+      } else {
+        sheet.style.transition = 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)';
+        backdrop.style.transition = 'opacity 280ms cubic-bezier(0.22, 1, 0.36, 1)';
         sheet.style.transform = 'translate3d(0, 0, 0)';
+        backdrop.style.opacity = '';
+        setTimeout(() => {
+          sheet.style.transition = '';
+          backdrop.style.transition = '';
+        }, 330);
       }
     };
-    handle.addEventListener('touchend', finishDrag, { passive: true });
-    handle.addEventListener('touchcancel', finishDrag, { passive: true });
+
+    const targetEl = isLightbox ? backdrop : sheet;
+    targetEl.addEventListener('touchstart', onStart, { passive: true });
+    targetEl.addEventListener('touchmove', onMove, { passive: false });
+    targetEl.addEventListener('touchend', onEnd, { passive: true });
+    targetEl.addEventListener('touchcancel', onEnd, { passive: true });
   });
 }
 
