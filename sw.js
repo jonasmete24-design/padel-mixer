@@ -1,10 +1,12 @@
-const CACHE_NAME = 'berlinistan-padel-v2';
+const CACHE_NAME = 'berlinistan-padel-v4';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
   './icon.png',
+  './icon-maskable.png',
+  './apple-touch-icon.png',
   './manifest.json'
 ];
 
@@ -30,22 +32,11 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
-  // Firebase-Requests (Realtime Database, Auth, Storage, SDK & Google APIs) immer live durchlassen
-  if (
-    url.hostname.includes('firebase') ||
-    url.hostname.includes('firebaseio.com') ||
-    url.hostname.includes('firebasedatabase.app') ||
-    url.hostname.includes('firebasestorage.app') ||
-    url.hostname.includes('googleapis.com') ||
-    url.pathname.includes('firebase')
-  ) {
-    return;
-  }
-
-  // Statische CDN-Assets (Tailwind CSS & QRCode.js) per Stale-While-Revalidate cachen
+  // Statische CDN-Assets (Tailwind CSS, QRCode.js & Firebase-SDK) per Stale-While-Revalidate cachen
   const isCacheableCdnAsset =
     url.hostname === 'cdn.tailwindcss.com' ||
-    (url.hostname === 'cdnjs.cloudflare.com' && url.pathname.includes('qrcode.min.js'));
+    (url.hostname === 'cdnjs.cloudflare.com' && url.pathname.includes('qrcode.min.js')) ||
+    (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'));
   if (isCacheableCdnAsset) {
     event.respondWith(
       caches.open(CACHE_NAME).then(cache =>
@@ -62,6 +53,18 @@ self.addEventListener('fetch', event => {
         })
       )
     );
+    return;
+  }
+
+  // Firebase-Requests (Realtime Database, Auth, Storage, SDK & Google APIs) immer live durchlassen
+  if (
+    url.hostname.includes('firebase') ||
+    url.hostname.includes('firebaseio.com') ||
+    url.hostname.includes('firebasedatabase.app') ||
+    url.hostname.includes('firebasestorage.app') ||
+    url.hostname.includes('googleapis.com') ||
+    url.pathname.includes('firebase')
+  ) {
     return;
   }
 

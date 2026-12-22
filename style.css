@@ -71,7 +71,7 @@ input, textarea, select {
 
 /* Verhindert den automatischen Viewport-Zoom in iOS Safari bei Fokus auf Inputs < 16px */
 @supports (-webkit-touch-callout: none) {
-  input:not(.text-xl):not(.text-2xl):not(.lg-score-input),
+  input:not(.text-xl):not(.text-2xl):not(.lg-score-input):not(.nk-display-kpi-sm),
   select,
   textarea {
     font-size: 16px !important;

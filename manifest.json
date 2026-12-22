@@ -11,17 +11,7 @@
   "background_color": "#050507",
   "theme_color": "#050507",
   "icons": [
-    {
-      "src": "./icon.png",
-      "sizes": "2048x2048",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./icon.png",
-      "sizes": "2048x2048",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+    { "src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

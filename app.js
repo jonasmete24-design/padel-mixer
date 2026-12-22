@@ -40,6 +40,10 @@ const FIREBASE_CONFIG = {
 let firebaseDb = null, roomRef = null, serverOffsetRef = null;
 let isFirebaseLive = false, isApplyingRemote = false, isSwitchingRoom = false, isEndingSession = false;
 let serverTimeOffsetMs = 0;
+let isConnected = false;
+let accountCloudReady = false; // erst nach Abgleich mit der Cloud darf der Account geschrieben werden
+const PENDING_PREFIX = 'berlinistan_padel_pending_';
+const MERGE_KEYS = ['players', 'matches', 'archive', 'events'];
 let roomSwitchToken = 0;
 let currentAccount = null, accountRef = null, publicProfilesListenerRef = null;
 const accountAvatarCache = new Map();
@@ -75,7 +79,21 @@ const getNow = () => Date.now() + serverTimeOffsetMs;
 const formatTimer = ms => { const s = Math.max(0, Math.floor((Number(ms)||0)/1000)); return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; };
 const formatSignedAvg = v => { const n = Number(v)||0; const s = Math.abs(n)<0.05 ? '0.0' : n.toFixed(1); return n>0.04 ? `+${s}` : s; };
 const sanitizeRoomCode = r => String(r||'').trim().toUpperCase().replace(/[^A-Z0-9_-]/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'').slice(0,20) || DEFAULT_ROOM;
-const normalizeAccountKey = n => String(n||'').trim().toLowerCase().replace(/[^a-z0-9äöüß]+/g,'_').replace(/^_+|_+$/g,'').slice(0,32);
+const normalizeAccountKey = n => Array.from(String(n||'').trim().toLowerCase().normalize('NFC'), c => 'äöü'.includes(c) ? c : c.normalize('NFD').replace(/\p{M}/gu,'')).join('').replace(/[^\p{L}\p{N}]+/gu,'_').replace(/^_+|_+$/g,'').slice(0,32);
+/* Früheres Schema: nur noch zum Finden bestehender Accounts */
+const legacyAccountKey = n => String(n||'').trim().toLowerCase().replace(/[^a-z0-9äöüß]+/g,'_').replace(/^_+|_+$/g,'').slice(0,32);
+/* Firebase verbietet . # $ / [ ] in Schlüsseln */
+const encodeDbKey = k => String(k).replace(/[%.#$\/\[\]]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0'));
+const decodeDbKey = k => String(k).replace(/%(25|2E|23|24|2F|5B|5D)/g, (_, h) => String.fromCharCode(parseInt(h,16)));
+const mapKeys = (o, fn) => Object.fromEntries(Object.entries(o||{}).map(([k,v]) => [fn(k), v]));
+function toDbValue(key, value) {
+  if (value == null) return null;
+  if (key === 'paypalHandles' || key === 'allTimeAdjustments') return mapKeys(value, encodeDbKey);
+  if (key === 'events') return value.map(e => ({ ...e, billing: { ...e.billing, paid: mapKeys(e.billing?.paid, encodeDbKey) } }));
+  return value;
+}
+const isRegularScore = (a,b) => { const hi = Math.max(a,b), lo = Math.min(a,b); return hi === 11 ? lo <= 9 : (hi > 11 && hi - lo === 2); };
+const confirmScore = (a,b) => isRegularScore(a,b) || requireTwoTapConfirm(`score_${a}_${b}`, `${a}:${b} ist kein reguläres Satzergebnis. Nochmal tippen zum Speichern.`);
 const getInitials = n => { const p = String(n||'').trim().split(/\s+/).filter(Boolean); return !p.length ? 'BP' : (p.length===1 ? p[0].slice(0,2).toUpperCase() : (p[0][0]+p[p.length-1][0]).toUpperCase()); };
 const isOwnName = n => Boolean(currentAccount && normalizePlayerKey(n) === normalizePlayerKey(currentAccount.name));
 const canManagePlayer = p => Boolean(p && currentAccount && isOwnName(p.name));
@@ -308,7 +326,7 @@ function ensureAppleTouchIconFallback() {
       if (favLink) favLink.href = dataUrl;
     } catch (_) {}
   };
-  probe.src = './icon.png?v=2';
+  probe.src = './icon.png?v=3';
 }
 
 /* Nutzt auf iOS das native Share-Sheet (WhatsApp, AirDrop, iMessage) mit Clipboard-Fallback */
@@ -647,15 +665,15 @@ function normalizeState(raw) {
     billing: {
       totalPrice: Number(e.billing?.totalPrice)||0,
       payerName: String(e.billing?.payerName||''),
-      paid: Object.fromEntries(Object.entries(e.billing?.paid||{}).filter(([,v])=>Boolean(v)))
+      paid: Object.fromEntries(Object.entries(e.billing?.paid||{}).filter(([,v])=>Boolean(v)).map(([k,v])=>[decodeDbKey(k),v]))
     }
   }));
   const allTimeAdjustments = {};
   if (src.allTimeAdjustments && typeof src.allTimeAdjustments === 'object') {
     Object.entries(src.allTimeAdjustments).forEach(([k,v]) => {
       if (v && typeof v === 'object') {
-        allTimeAdjustments[String(k)] = {
-          name: String(v.name||k),
+        allTimeAdjustments[decodeDbKey(k)] = {
+          name: String(v.name||decodeDbKey(k)),
           winsDelta: Number(v.winsDelta)||0,
           lossesDelta: Number(v.lossesDelta)||0,
           diffDelta: Number(v.diffDelta)||0,
@@ -695,7 +713,7 @@ function normalizeState(raw) {
   return {
     gameMode: src.gameMode==='bo3'?'bo3':'mix',
     players, matches, archive, allTimeAdjustments,
-    paypalHandles: { ...(src.paypalHandles||{}) },
+    paypalHandles: mapKeys(src.paypalHandles, decodeDbKey),
     events, currentMatch,
     previewSeed: Number(src.previewSeed)||0
   };
@@ -706,6 +724,7 @@ function initFirebaseIfConfigured() {
     if (typeof firebase !== 'undefined' && FIREBASE_CONFIG.databaseURL) {
       if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
       firebaseDb = firebase.database();
+      firebaseDb.ref('.info/connected').on('value', snap => { isConnected = snap.val() === true; });
       serverOffsetRef = firebaseDb.ref('.info/serverTimeOffset');
       serverOffsetRef.on('value', snap => {
         serverTimeOffsetMs = Number(snap.val()) || 0;
@@ -749,22 +768,119 @@ function syncOwnPayPalIntoRoom(persist = false) {
   }
 }
 
+/* Merkt sich, welche Einträge es vor dem ersten Offline-Speichern schon gab */
+function markPendingChanges() {
+  const pk = PENDING_PREFIX + currentRoom;
+  if (localStorage.getItem(pk)) return;
+  const before = loadLocalRoomState(currentRoom) || normalizeState({});
+  localStorage.setItem(pk, JSON.stringify(Object.fromEntries(MERGE_KEYS.map(k => [k, before[k].map(x => x.id)]))));
+}
+
+/* Fügt nur offline neu angelegte Einträge in den Cloud-Stand ein; nichts wird gelöscht */
+function mergePendingChanges(remote, local, baseline) {
+  MERGE_KEYS.forEach(k => {
+    const known = new Set([...(baseline[k] || []), ...remote[k].map(x => x.id)]);
+    local[k].forEach(x => {
+      if (known.has(x.id)) return;
+      if (k === 'players' && remote.players.some(p => normalizePlayerKey(p.name) === normalizePlayerKey(x.name))) return;
+      remote[k].push(x);
+    });
+  });
+  const archived = new Set(remote.archive.flatMap(a => a.matches.map(m => m.id)));
+  remote.matches = remote.matches.filter(m => !archived.has(m.id));
+  remote.archive.sort((a, b) => a.timestamp - b.timestamp);
+  return remote;
+}
+
+function handleWriteError() { showToast('Speichern in der Cloud fehlgeschlagen.', 4000); }
+
 function saveState(keys = null) {
-  if (!currentAccount || isSwitchingRoom) return;
-  try { localStorage.setItem(STORAGE_PREFIX + currentRoom, JSON.stringify(state)); } catch(_){}
-  if (roomRef && !isApplyingRemote) {
-    try {
-      if (typeof keys === 'string') {
-        roomRef.child(keys).set(state[keys] ?? null);
-      } else if (Array.isArray(keys) && keys.length) {
-        const patch = {};
-        keys.forEach(k => { patch[k] = state[k] ?? null; });
-        roomRef.update(patch);
-      } else {
-        roomRef.set(state);
-      }
-    } catch (_) {}
+  if (!currentAccount) return;
+  const room = currentRoom;
+  const offline = !roomRef || isSwitchingRoom || !isConnected;
+  try {
+    if (offline) markPendingChanges();
+    localStorage.setItem(STORAGE_PREFIX + room, JSON.stringify(state));
+  } catch(_){}
+  // Vor dem ersten Cloud-Stand nichts hochladen (würde fremde Änderungen überschreiben)
+  if (!roomRef || isSwitchingRoom || isApplyingRemote) return;
+  try {
+    let write;
+    if (typeof keys === 'string') {
+      write = roomRef.child(keys).set(toDbValue(keys, state[keys]));
+    } else {
+      const list = Array.isArray(keys) && keys.length ? keys : Object.keys(state);
+      const patch = {};
+      list.forEach(k => { patch[k] = toDbValue(k, state[k]); });
+      write = roomRef.update(patch);
+    }
+    write?.then(() => { try { localStorage.removeItem(PENDING_PREFIX + room); } catch(_){} }, handleWriteError);
+  } catch (_) { handleWriteError(); }
+}
+
+/* =========================================================================
+ * GLEICHZEITIGES ZÄHLEN: jede Aktion wird per Transaktion auf den Cloud-Stand angewendet
+ * ========================================================================= */
+const DEVICE_ID = generateId('dev');
+const DOUBLE_COUNT_MS = 3000; // gleicher Punkt von zwei Geräten innerhalb dieser Zeit zählt nur einmal
+const matchKey = cm => cm ? `${cm.seriesId}:${cm.setNumber || 1}` : '';
+const isLiveSync = () => Boolean(roomRef && !isSwitchingRoom);
+
+/* Firebase speichert keine leeren Arrays, daher hier wieder ergänzen */
+const hydrateMatch = raw => ({
+  ...raw,
+  scoreA: Number(raw.scoreA) || 0, scoreB: Number(raw.scoreB) || 0,
+  teamA: toArray(raw.teamA), teamB: toArray(raw.teamB), bench: toArray(raw.bench),
+  historyStack: toArray(raw.historyStack),
+  timer: { running: false, startedAt: 0, elapsedMs: 0, ...(raw.timer || {}) }
+});
+
+/* change(cm) ändert das Match oder gibt false zurück, um nichts zu tun */
+function mutateMatch(change) {
+  if (!state.currentMatch) return;
+  const key = matchKey(state.currentMatch);
+  if (!isLiveSync()) {
+    if (change(state.currentMatch) !== false) { saveState('currentMatch'); renderMatch(); renderRotation(); }
+    return;
   }
+  roomRef.child('currentMatch').transaction(raw => {
+    if (!raw) return raw;
+    const cm = hydrateMatch(raw);
+    if (matchKey(cm) !== key || change(cm) === false) return;
+    return cm;
+  }).catch(handleWriteError);
+}
+
+/* Neu gemischte Teams nur übernehmen, wenn nirgends schon gezählt wird */
+function publishReadyMatch(next) {
+  if (!isLiveSync()) { saveState('currentMatch'); return; }
+  roomRef.child('currentMatch').transaction(raw => (raw && raw.status !== 'ready') ? undefined : next).catch(handleWriteError);
+}
+
+/* Änderungen an mehreren Feldern in einem Schritt. change() arbeitet auf `state` und gibt false zum Abbrechen zurück */
+function mutateRoom(keys, change, done) {
+  if (!isLiveSync()) {
+    if (change() === false) return;
+    saveState(keys); renderAll(); done?.();
+    return;
+  }
+  const room = currentRoom;
+  if (!isConnected) { try { markPendingChanges(); } catch (_) {} }
+  roomRef.transaction(raw => {
+    if (!raw) return raw;
+    const visible = state;
+    state = normalizeState(raw);
+    try {
+      if (change() === false) return;
+      const next = { ...raw };
+      keys.forEach(k => { next[k] = toDbValue(k, state[k]); });
+      return next;
+    } finally { state = visible; }
+  }).then(result => {
+    if (!result.committed) return;
+    try { localStorage.removeItem(PENDING_PREFIX + room); } catch (_) {}
+    done?.();
+  }, handleWriteError);
 }
 
 function connectToRoom(roomCode) {
@@ -773,7 +889,7 @@ function connectToRoom(roomCode) {
   isSwitchingRoom = true;
   if (roomRef) { try { roomRef.off(); } catch(_){} roomRef = null; }
   currentRoom = code; activeBillingEventId = null; expandedArchiveId = null; editingMatchContext = null;
-  state = firebaseDb ? createFreshRoomState() : (loadLocalRoomState(code) || createFreshRoomState());
+  state = loadLocalRoomState(code) || createFreshRoomState();
   syncOwnPayPalIntoRoom(false);
   ensureCurrentMatch(false);
   addRecentRoom(code);
@@ -785,15 +901,20 @@ function connectToRoom(roomCode) {
       if (token !== roomSwitchToken || currentRoom !== code) return;
       isSwitchingRoom = false; updateSyncUI(true);
       const val = snap.val();
+      let pending = null, local = null;
+      try { pending = JSON.parse(localStorage.getItem(PENDING_PREFIX + code)); } catch(_){}
+      if (pending) local = loadLocalRoomState(code);
       if (val) {
         isApplyingRemote = true;
         state = normalizeState(val);
+        if (local) state = mergePendingChanges(state, local, pending);
         try { localStorage.setItem(STORAGE_PREFIX + currentRoom, JSON.stringify(state)); } catch(_){}
         renderAll();
         isApplyingRemote = false;
+        if (local) { saveState(MERGE_KEYS); showToast('Offline-Einträge übernommen ✓'); }
         syncOwnPayPalIntoRoom(true);
       } else {
-        state = createFreshRoomState();
+        state = local || createFreshRoomState();
         ensureCurrentMatch(false);
         saveState();
         renderAll();
@@ -869,6 +990,12 @@ function getPlayerProfileMeta(name) {
   return normalizeProfileMeta(publicProfileMetaCache.get(k));
 }
 
+function requireAccountSync() {
+  if (!firebaseDb || (accountCloudReady && isConnected)) return true;
+  showToast('Keine Verbindung – Profil gerade nicht änderbar.');
+  return false;
+}
+
 function persistAccountToCloud() {
   if (!currentAccount?.key) return;
   const now = Date.now();
@@ -897,7 +1024,7 @@ function persistAccountToCloud() {
   else publicPayPalCache.delete(pKey);
   if (hasAnyProfileMeta(meta)) publicProfileMetaCache.set(pKey, meta);
   else publicProfileMetaCache.delete(pKey);
-  if (firebaseDb) {
+  if (firebaseDb && accountCloudReady) {
     try {
       firebaseDb.ref('accounts/' + currentAccount.key).set(payload);
       firebaseDb.ref('publicProfiles/' + currentAccount.key).set(publicProfile);
@@ -940,7 +1067,8 @@ function subscribeToAccountCloud(accKey) {
   if (!firebaseDb || !accKey) return;
   accountRef = firebaseDb.ref('accounts/' + accKey);
   accountRef.on('value', snap => {
-    const r = snap.val(); if (!r || !currentAccount || currentAccount.key !== accKey) return;
+    const r = snap.val(); if (!currentAccount || currentAccount.key !== accKey) return;
+    if (!r) { accountCloudReady = false; return; } // umbenannt/gelöscht: nicht neu anlegen
     if (r.pinHash && currentAccount.pinHash && r.pinHash !== currentAccount.pinHash) {
       logoutAccount(true);
       showToast('PIN geändert – bitte neu anmelden.');
@@ -950,7 +1078,12 @@ function subscribeToAccountCloud(accKey) {
     currentAccount.paypalHandle = String(r.paypalHandle || '');
     if (typeof r.avatarDataUrl === 'string') currentAccount.avatarDataUrl = r.avatarDataUrl;
     Object.assign(currentAccount, normalizeProfileMeta(r));
+    const cloudRooms = toArray(r.recentRooms).map(sanitizeRoomCode);
+    currentAccount.recentRooms = [...new Set([...(accountCloudReady ? [] : [currentRoom]), ...cloudRooms])].slice(0,8);
+    const firstSync = !accountCloudReady;
+    accountCloudReady = true;
     saveAccountSessionLocal(currentAccount);
+    if (firstSync && currentAccount.recentRooms.join() !== cloudRooms.join()) accountRef.update({ recentRooms: currentAccount.recentRooms });
     syncOwnPayPalIntoRoom(true);
     renderAccountUI();
   });
@@ -1005,7 +1138,7 @@ function compressAvatarFile(file) {
 }
 
 async function handleAccountAvatarUpload(e) {
-  if (!currentAccount) return;
+  if (!currentAccount || !requireAccountSync()) return;
   const input = e?.target, file = input?.files?.[0]; if (!file) return;
   if (!file.type?.startsWith('image/')) { showToast('Bitte ein Bild auswählen.'); return; }
   try {
@@ -1021,7 +1154,7 @@ async function handleAccountAvatarUpload(e) {
 }
 
 function removeAccountAvatar() {
-  if (!currentAccount) return;
+  if (!currentAccount || !requireAccountSync()) return;
   currentAccount.avatarDataUrl = ''; persistAccountToCloud(); renderAccountUI(); renderPlayers(); renderStandings();
   applyAvatarElement(document.getElementById('acc-profile-avatar'), document.getElementById('acc-profile-initials'), '', getInitials(currentAccount.name));
   document.getElementById('acc-avatar-remove-btn')?.classList.add('hidden');
@@ -1123,10 +1256,18 @@ async function performAccountLogin(rawName, pin, onError, btn, pinInput) {
   const cleanName = String(rawName||'').trim(), cleanPin = String(pin||'').trim();
   if (cleanName.length < 2) return onError('Mindestens 2 Zeichen für den Namen.');
   if (!/^\d{4}$/.test(cleanPin)) return onError('Genau 4-stellige Zahlen-PIN eingeben.');
-  const accKey = normalizeAccountKey(cleanName); if (!accKey) return onError('Ungültiger Name.');
+  let accKey = normalizeAccountKey(cleanName); if (!accKey) return onError('Ungültiger Name.');
   if (btn) btn.disabled = true;
   try {
-    const existing = firebaseDb ? (await firebaseDb.ref('accounts/' + accKey).once('value')).val() : (getLocalAccountsMap()[accKey]||null);
+    const readAccount = async k => firebaseDb ? (await firebaseDb.ref('accounts/' + k).once('value')).val() : (getLocalAccountsMap()[k]||null);
+    const isSameName = acc => acc && normalizePlayerKey(acc.name || cleanName) === normalizePlayerKey(cleanName);
+    let existing = await readAccount(accKey);
+    const oldKey = legacyAccountKey(cleanName);
+    if (!isSameName(existing) && oldKey && oldKey !== accKey) {
+      const legacy = await readAccount(oldKey);
+      if (isSameName(legacy)) { existing = legacy; accKey = oldKey; }
+    }
+    if (existing && !isSameName(existing)) return onError(`Zu ähnlich zum Account "${existing.name}". Bitte exakt so schreiben oder anderen Namen wählen.`);
     if (existing) {
       const check = await verifyAccountPin(cleanPin, accKey, existing.pinHash);
       if (!check.valid) {
@@ -1155,6 +1296,7 @@ async function performAccountLogin(rawName, pin, onError, btn, pinInput) {
         recentRooms: [...new Set([currentRoom, ...getRecentRooms()])].slice(0,8)
       };
     }
+    accountCloudReady = true;
     persistAccountToCloud();
     subscribeToAccountCloud(accKey);
     syncOwnPayPalIntoRoom(true);
@@ -1170,7 +1312,7 @@ function submitGateLogin(e) { e.preventDefault(); const n=document.getElementByI
 function submitAccountLogin(e) { e.preventDefault(); const n=document.getElementById('acc-login-name'),p=document.getElementById('acc-login-pin'),err=document.getElementById('acc-login-error'); err.classList.add('hidden'); performAccountLogin(n.value,p.value,m=>{err.textContent=m;err.classList.remove('hidden');},document.getElementById('acc-login-submit'),p); }
 
 async function saveAccountProfile() {
-  if (!currentAccount) return;
+  if (!currentAccount || !requireAccountSync()) return;
   const handle = sanitizePayPalHandle(document.getElementById('acc-profile-paypal').value);
   const pin = String(document.getElementById('acc-profile-newpin').value||'').trim();
   if (pin && !/^\d{4}$/.test(pin)) { showToast('Neue PIN muss 4 Ziffern haben.'); return; }
@@ -1195,7 +1337,7 @@ async function saveAccountProfile() {
 
 function logoutAccount(silent = false) {
   if (accountRef) { try { accountRef.off(); } catch(_){} accountRef = null; }
-  currentAccount = null; saveAccountSessionLocal(null); closeAccountModal(); renderAll();
+  currentAccount = null; accountCloudReady = false; saveAccountSessionLocal(null); closeAccountModal(); renderAll();
   if (!silent) showToast('Abgemeldet');
 }
 
@@ -1368,8 +1510,9 @@ function addPlayer(raw) {
     state.players.push({ id: generateId('p'), name, active: true, createdBy: currentAccount.key });
   }
   const inBo3MidSeries = state.gameMode === 'bo3' && state.currentMatch && ((state.currentMatch.setsA || 0) > 0 || (state.currentMatch.setsB || 0) > 0);
-  if (state.currentMatch?.status==='ready' && !inBo3MidSeries) { state.currentMatch=null; ensureCurrentMatch(true); }
-  saveState(['players', 'currentMatch']); renderPlayers(); renderMatch(); renderRotation(); return true;
+  let rebuilt = null;
+  if (state.currentMatch?.status==='ready' && !inBo3MidSeries) { state.currentMatch=null; ensureCurrentMatch(true); rebuilt = state.currentMatch; }
+  saveState('players'); if (rebuilt) publishReadyMatch(rebuilt); renderPlayers(); renderMatch(); renderRotation(); return true;
 }
 
 function togglePlayerActive(id) {
@@ -1379,8 +1522,9 @@ function togglePlayerActive(id) {
   p.active = !p.active;
   triggerHaptic('selection', false);
   const inBo3MidSeries = state.gameMode === 'bo3' && state.currentMatch && ((state.currentMatch.setsA || 0) > 0 || (state.currentMatch.setsB || 0) > 0);
-  if (state.currentMatch?.status==='ready' && !inBo3MidSeries) { state.currentMatch=null; ensureCurrentMatch(true); }
-  saveState(['players', 'currentMatch']); renderPlayers(); renderMatch(); renderRotation();
+  let rebuilt = null;
+  if (state.currentMatch?.status==='ready' && !inBo3MidSeries) { state.currentMatch=null; ensureCurrentMatch(true); rebuilt = state.currentMatch; }
+  saveState('players'); if (rebuilt) publishReadyMatch(rebuilt); renderPlayers(); renderMatch(); renderRotation();
 }
 
 function removePlayer(id, ev) {
@@ -1391,8 +1535,9 @@ function removePlayer(id, ev) {
   if (!canManagePlayer(p)) { showToast('Du kannst nur deinen eigenen Eintrag anpassen.'); return; }
   state.players = state.players.filter(x=>x.id!==id);
   const inBo3MidSeries = state.gameMode === 'bo3' && state.currentMatch && ((state.currentMatch.setsA || 0) > 0 || (state.currentMatch.setsB || 0) > 0);
-  if (state.currentMatch?.status==='ready' && !inBo3MidSeries) { state.currentMatch=null; ensureCurrentMatch(true); }
-  saveState(['players', 'currentMatch']); renderPlayers(); renderMatch(); renderRotation();
+  let rebuilt = null;
+  if (state.currentMatch?.status==='ready' && !inBo3MidSeries) { state.currentMatch=null; ensureCurrentMatch(true); rebuilt = state.currentMatch; }
+  saveState('players'); if (rebuilt) publishReadyMatch(rebuilt); renderPlayers(); renderMatch(); renderRotation();
 }
 
 function openRenameOwnPlayerModal(id, ev) {
@@ -1406,6 +1551,8 @@ function openRenameOwnPlayerModal(id, ev) {
   const errEl = document.getElementById('rename-self-error');
   const inp = document.getElementById('rename-self-input');
   if (errEl) errEl.classList.add('hidden');
+  const pinInp = document.getElementById('rename-self-pin');
+  if (pinInp) pinInp.value = '';
   if (inp) {
     inp.value = currentAccount.name;
     setTimeout(() => { inp.focus(); inp.select(); }, 60);
@@ -1444,14 +1591,26 @@ async function saveRenameOwnPlayer(e) {
   const conflictInRoom = state.players.some(p => normalizePlayerKey(p.name) === newPlayerKey && normalizePlayerKey(p.name) !== oldPlayerKey);
   if (conflictInRoom) return showErr(`Der Name "${newName}" ist im Raum bereits vergeben.`);
 
+  if (!requireAccountSync()) return;
   if (btn) btn.disabled = true;
   try {
+    // Der PIN-Hash hängt am Account-Key und muss beim Key-Wechsel neu berechnet werden
+    let newPinHash = null;
+    if (newAccKey !== oldAccKey) {
+      const pin = String(document.getElementById('rename-self-pin')?.value || '').trim();
+      if (!(await verifyAccountPin(pin, oldAccKey, currentAccount.pinHash)).valid) return showErr('Bitte deine aktuelle PIN zur Bestätigung eingeben.');
+      newPinHash = await hashPinSecure(pin, newAccKey);
+    }
     // Falls sich der Account-Key ändert, prüfen ob bereits ein fremder Account existiert
     if (newAccKey !== oldAccKey) {
       const existingRemote = firebaseDb
         ? (await firebaseDb.ref('accounts/' + newAccKey).once('value')).val()
         : (getLocalAccountsMap()[newAccKey] || null);
-      if (existingRemote) {
+      const legacyKey = legacyAccountKey(newName);
+      const legacy = legacyKey && legacyKey !== newAccKey && legacyKey !== oldAccKey
+        ? (firebaseDb ? (await firebaseDb.ref('accounts/' + legacyKey).once('value')).val() : getLocalAccountsMap()[legacyKey])
+        : null;
+      if (existingRemote || (legacy && normalizePlayerKey(legacy.name) === newPlayerKey)) {
         return showErr(`Der Account "${newName}" ist bereits vergeben.`);
       }
     }
@@ -1523,19 +1682,7 @@ async function saveRenameOwnPlayer(e) {
       delete state.paypalHandles[oldPlayerKey];
     }
 
-    // Alten Account/PublicProfile-Knoten aufräumen, falls sich der Account-Key geändert hat
-    if (newAccKey !== oldAccKey) {
-      if (accountRef) { try { accountRef.off(); } catch (_) {} accountRef = null; }
-      const localMap = getLocalAccountsMap();
-      delete localMap[oldAccKey];
-      try { localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(localMap)); } catch (_) {}
-      if (firebaseDb) {
-        try {
-          firebaseDb.ref('accounts/' + oldAccKey).remove();
-          firebaseDb.ref('publicProfiles/' + oldAccKey).remove();
-        } catch (_) {}
-      }
-    }
+    if (newAccKey !== oldAccKey && accountRef) { try { accountRef.off(); } catch (_) {} accountRef = null; }
     if (oldPlayerKey !== newPlayerKey) {
       accountAvatarCache.delete(oldPlayerKey);
       publicPayPalCache.delete(oldPlayerKey);
@@ -1545,7 +1692,18 @@ async function saveRenameOwnPlayer(e) {
     // Aktuellen Account aktualisieren & synchronisieren
     currentAccount.key = newAccKey;
     currentAccount.name = newName;
+    if (newPinHash) currentAccount.pinHash = newPinHash;
     persistAccountToCloud();
+    // Alte Knoten erst nach dem Anlegen der neuen entfernen
+    if (newAccKey !== oldAccKey) {
+      const localMap = getLocalAccountsMap();
+      delete localMap[oldAccKey];
+      try { localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(localMap)); } catch (_) {}
+      if (firebaseDb) {
+        firebaseDb.ref('accounts/' + oldAccKey).remove();
+        firebaseDb.ref('publicProfiles/' + oldAccKey).remove();
+      }
+    }
     subscribeToAccountCloud(newAccKey);
 
     saveState(['players', 'currentMatch', 'matches', 'archive', 'allTimeAdjustments', 'events', 'paypalHandles']);
@@ -1968,13 +2126,21 @@ function handleStartSession() {
   if (!requireLoggedIn()) return;
   if (state.players.filter(p=>p.active).length < 4) return showToast('Mindestens 4 aktive Spieler nötig.');
   const fresh = !state.currentMatch;
-  if (fresh) { state.previewSeed++; ensureCurrentMatch(true); }
-  if (state.currentMatch?.status==='ready') {
-    state.currentMatch.status='live';
-    state.currentMatch.timer={running:true,startedAt:getNow(),elapsedMs:0};
-  }
+  const startedAt = getNow();
+  const goLive = cm => {
+    if (cm.status !== 'ready') return false;
+    cm.status='live';
+    cm.timer={running:true,startedAt,elapsedMs:0};
+  };
   standingsViewMode = 'session';
-  saveState(['previewSeed', 'currentMatch']);
+  if (fresh) {
+    state.previewSeed++; ensureCurrentMatch(true);
+    const next = state.currentMatch; if (!next) return;
+    goLive(next);
+    saveState('previewSeed');
+    if (isLiveSync()) roomRef.child('currentMatch').transaction(raw => raw ? undefined : next).catch(handleWriteError);
+    else saveState('currentMatch');
+  } else mutateMatch(goLive);
   runViewTransition(() => switchTab('match', { fromSwipe: true }));
   if (fresh) showToast('Session gestartet!');
 }
@@ -1985,7 +2151,8 @@ function reshuffleCurrentReadyMatch() {
     return showToast('Teams können mitten in einer Best-of-3-Serie nicht gemischt werden.');
   }
   state.previewSeed++; state.currentMatch=null; ensureCurrentMatch(true);
-  saveState(['previewSeed', 'currentMatch']); renderMatch(); renderRotation();
+  const next = state.currentMatch;
+  saveState('previewSeed'); publishReadyMatch(next); renderMatch(); renderRotation();
 }
 
 function reshuffleNextPreview() {
@@ -2027,114 +2194,124 @@ function getMatchPointStatus(cm) {
 
 function toggleFirstServer() {
   if(!requireLoggedIn()||!state.currentMatch||state.currentMatch.status==='finished')return;
-  state.currentMatch.firstServer=state.currentMatch.firstServer==='B'?'A':'B';
-  saveState('currentMatch'); renderMatch();
+  const wanted=state.currentMatch.firstServer==='B'?'A':'B';
+  mutateMatch(cm=>{ if(cm.status==='finished')return false; cm.firstServer=wanted; });
 }
 
 function startCurrentMatch() {
   if(!requireLoggedIn())return;
-  ensureCurrentMatch(true);
-  if(!state.currentMatch)return;
-  state.currentMatch.status='live';
-  state.currentMatch.timer={running:true,startedAt:getNow(),elapsedMs:getElapsed(state.currentMatch)};
-  saveState('currentMatch'); renderMatch(); renderRotation();
+  if(!state.currentMatch){ ensureCurrentMatch(true); if(!state.currentMatch)return; publishReadyMatch(state.currentMatch); }
+  const now=getNow();
+  mutateMatch(cm=>{
+    if(cm.status!=='ready')return false;
+    cm.status='live';
+    cm.timer={running:true,startedAt:now,elapsedMs:getElapsed(cm)};
+  });
 }
 
 function toggleMatchTimerPause() {
   if(!requireLoggedIn()||state.currentMatch?.status!=='live')return;
-  const t=state.currentMatch.timer;
-  if(t.running){t.elapsedMs=getElapsed(state.currentMatch);t.running=false;t.startedAt=0;}
-  else{t.running=true;t.startedAt=getNow();}
-  saveState('currentMatch'); renderMatch();
+  const run=!state.currentMatch.timer.running, now=getNow();
+  mutateMatch(cm=>{
+    if(cm.status!=='live'||cm.timer.running===run)return false;
+    cm.timer=run?{...cm.timer,running:true,startedAt:now}:{running:false,startedAt:0,elapsedMs:getElapsed(cm)};
+  });
 }
 
 function addPoint(team, fromNativeSwitch = false) {
   if(!requireLoggedIn()||!state.currentMatch||state.currentMatch.status==='finished')return;
-  const cm=state.currentMatch;
-  if(cm.status==='ready'){cm.status='live';cm.timer={running:true,startedAt:getNow(),elapsedMs:0};}
-  if(team==='A'){cm.scoreA++;cm.historyStack.push('A');}else{cm.scoreB++;cm.historyStack.push('B');}
-  const finishedNow = isSetFinished(cm.scoreA,cm.scoreB);
-  if(finishedNow){cm.status='finished';cm.timer={running:false,startedAt:0,elapsedMs:getElapsed(cm)};}
+  const now=getNow();
+  let finishedNow=false, duplicate=false;
+  mutateMatch(cm=>{
+    finishedNow=false; duplicate=false;
+    if(cm.status==='finished')return false;
+    const last=cm.lastPoint;
+    if(last && last.team===team && last.by!==DEVICE_ID && Math.abs(now-last.at)<DOUBLE_COUNT_MS){ duplicate=true; return false; }
+    if(cm.status==='ready'){cm.status='live';cm.timer={running:true,startedAt:now,elapsedMs:0};}
+    if(team==='A')cm.scoreA++;else cm.scoreB++;
+    cm.historyStack.push(team);
+    cm.lastPoint={team,by:DEVICE_ID,at:now};
+    finishedNow=isSetFinished(cm.scoreA,cm.scoreB);
+    if(finishedNow){cm.status='finished';cm.timer={running:false,startedAt:0,elapsedMs:getElapsed(cm)};}
+  });
+  if(duplicate) return showToast('Punkt wurde gerade schon auf einem anderen Gerät gezählt.');
   triggerHaptic(finishedNow ? 'win' : 'point', fromNativeSwitch);
-  saveState('currentMatch'); renderMatch();
   triggerElementClassAnim(document.getElementById(team==='A'?'ball-btn-a':'ball-btn-b'), 'is-ball-bouncing');
 }
 
 function undoLastPoint() {
   if(!requireLoggedIn()||!state.currentMatch?.historyStack?.length)return;
-  const cm=state.currentMatch, last=cm.historyStack.pop();
-  if(last==='A'&&cm.scoreA>0)cm.scoreA--; if(last==='B'&&cm.scoreB>0)cm.scoreB--;
-  if(cm.status==='finished'&&!isSetFinished(cm.scoreA,cm.scoreB)){
-    cm.status='live';
-    cm.timer={running:true,startedAt:getNow(),elapsedMs:getElapsed(cm)};
-  }
+  // Nur zurücknehmen, was man selbst sieht: hat inzwischen jemand anderes geändert, passiert nichts
+  const seen=state.currentMatch.historyStack.length, now=getNow();
+  mutateMatch(cm=>{
+    if(cm.historyStack.length!==seen)return false;
+    const last=cm.historyStack.pop();
+    if(last==='A'&&cm.scoreA>0)cm.scoreA--; if(last==='B'&&cm.scoreB>0)cm.scoreB--;
+    cm.lastPoint=null;
+    if(cm.status==='finished'&&!isSetFinished(cm.scoreA,cm.scoreB)){
+      cm.status='live';
+      cm.timer={running:true,startedAt:now,elapsedMs:getElapsed(cm)};
+    }
+  });
   triggerHaptic('undo', false);
-  saveState('currentMatch'); renderMatch();
 }
 
-function completeRoundAndStartNext() {
+function completeRoundAndStartNext(finalScore) {
   if(!requireLoggedIn()||!state.currentMatch)return;
-  const cm = state.currentMatch;
-  if(cm.scoreA===cm.scoreB) return showToast('Unentschieden nicht möglich.');
+  const key = matchKey(state.currentMatch);
+  const preview = finalScore || state.currentMatch;
+  if(preview.scoreA===preview.scoreB) return showToast('Unentschieden nicht möglich.');
+  let message = '';
+  mutateRoom(['matches', 'currentMatch', 'previewSeed'], () => {
+    const cm = state.currentMatch;
+    // Schon auf einem anderen Gerät abgeschlossen oder zurückgenommen
+    if (matchKey(cm) !== key) return false;
+    if (finalScore) {
+      cm.scoreA = finalScore.scoreA; cm.scoreB = finalScore.scoreB;
+      cm.timer = { running: false, startedAt: 0, elapsedMs: getElapsed(cm) };
+    } else if (cm.status !== 'finished') return false;
 
-  const isBo3 = state.gameMode === 'bo3';
-  const setNum = cm.setNumber || 1;
-  const wonA = cm.scoreA > cm.scoreB;
-  const nextSetsA = (cm.setsA || 0) + (wonA ? 1 : 0);
-  const nextSetsB = (cm.setsB || 0) + (wonA ? 0 : 1);
+    const isBo3 = state.gameMode === 'bo3';
+    const setNum = cm.setNumber || 1;
+    const wonA = cm.scoreA > cm.scoreB;
+    const nextSetsA = (cm.setsA || 0) + (wonA ? 1 : 0);
+    const nextSetsB = (cm.setsB || 0) + (wonA ? 0 : 1);
+    const seriesOpen = isBo3 && nextSetsA < 2 && nextSetsB < 2;
+    const plannedNext = seriesOpen ? null : getNextPreviewPairing();
 
-  const plannedNext = (!isBo3 || nextSetsA >= 2 || nextSetsB >= 2) ? getNextPreviewPairing() : null;
-
-  state.matches.push({
-    id: generateId('m'),
-    round: cm.round || state.matches.length + 1,
-    teamA: [...cm.teamA],
-    teamB: [...cm.teamB],
-    scoreA: cm.scoreA,
-    scoreB: cm.scoreB,
-    bench: [...(cm.bench || [])],
-    durationMs: getElapsed(cm),
-    timestamp: Date.now(),
-    mode: state.gameMode,
-    seriesId: cm.seriesId,
-    setNumber: isBo3 ? setNum : 1,
-    createdBy: currentAccount.key
-  });
-
-  if (isBo3 && nextSetsA < 2 && nextSetsB < 2) {
-    state.currentMatch = {
-      round: state.matches.length + 1,
-      teamA: [...cm.teamA],
-      teamB: [...cm.teamB],
-      scoreA: 0,
-      scoreB: 0,
+    state.matches.push({
+      id: `m_${cm.seriesId}_${setNum}`,
+      round: cm.round || state.matches.length + 1,
+      teamA: [...cm.teamA], teamB: [...cm.teamB],
+      scoreA: cm.scoreA, scoreB: cm.scoreB,
       bench: [...(cm.bench || [])],
-      historyStack: [],
-      status: 'ready',
-      timer: { running: false, startedAt: 0, elapsedMs: 0 },
-      firstServer: cm.firstServer === 'A' ? 'B' : 'A',
+      durationMs: getElapsed(cm),
+      timestamp: Date.now(),
+      mode: state.gameMode,
       seriesId: cm.seriesId,
-      seriesNumber: cm.seriesNumber || 1,
-      setNumber: setNum + 1,
-      setsA: nextSetsA,
-      setsB: nextSetsB
-    };
-    saveState(['matches', 'currentMatch']);
-    renderAll();
-    showToast(`Satz ${setNum} gespeichert (${nextSetsA}:${nextSetsB}) – Satz ${setNum + 1} bereit!`);
-  } else {
-    state.previewSeed++;
-    state.currentMatch = null;
-    ensureCurrentMatch(true, plannedNext);
-    saveState(['matches', 'currentMatch', 'previewSeed']);
-    renderAll();
-    if (isBo3) {
-      const winnerNames = nextSetsA > nextSetsB ? cm.teamA.join(' & ') : cm.teamB.join(' & ');
-      showToast(`Serie ${nextSetsA}:${nextSetsB} an ${winnerNames}! Neue Teams bereit.`);
+      setNumber: isBo3 ? setNum : 1,
+      createdBy: currentAccount.key
+    });
+
+    if (seriesOpen) {
+      state.currentMatch = {
+        ...cm,
+        round: state.matches.length + 1,
+        scoreA: 0, scoreB: 0, historyStack: [], status: 'ready',
+        timer: { running: false, startedAt: 0, elapsedMs: 0 },
+        firstServer: cm.firstServer === 'A' ? 'B' : 'A',
+        setNumber: setNum + 1, setsA: nextSetsA, setsB: nextSetsB
+      };
+      message = `Satz ${setNum} gespeichert (${nextSetsA}:${nextSetsB}) – Satz ${setNum + 1} bereit!`;
     } else {
-      showToast(`Runde ${cm.round} gespeichert!`);
+      state.previewSeed++;
+      state.currentMatch = null;
+      ensureCurrentMatch(true, plannedNext);
+      message = isBo3
+        ? `Serie ${nextSetsA}:${nextSetsB} an ${(nextSetsA > nextSetsB ? cm.teamA : cm.teamB).join(' & ')}! Neue Teams bereit.`
+        : `Runde ${cm.round} gespeichert!`;
     }
-  }
+  }, () => showToast(message));
 }
 
 let lastRenderedMatchScore = { key: null, scoreA: null, scoreB: null };
@@ -2296,11 +2473,9 @@ function adjustQuickScore(t,d){triggerHaptic('point',false);const el=document.ge
 function updateQuickScoreSaveBtn(){const a=parseInt(document.getElementById('qs-input-a').value,10)||0,b=parseInt(document.getElementById('qs-input-b').value,10)||0;document.getElementById('qs-save-btn').disabled=a===b||(a===0&&b===0);}
 function saveQuickScore(){
   const cm=state.currentMatch,a=parseInt(document.getElementById('qs-input-a').value,10)||0,b=parseInt(document.getElementById('qs-input-b').value,10)||0;
-  if(!cm||a===b)return;
-  cm.scoreA=a;cm.scoreB=b;cm.status='finished';
-  cm.timer={running:false,startedAt:0,elapsedMs:getElapsed(cm)};
+  if(!cm||a===b||!confirmScore(a,b))return;
   closeQuickScoreModal();
-  completeRoundAndStartNext();
+  completeRoundAndStartNext({scoreA:a,scoreB:b});
 }
 
 function togglePlayedRoundsAccordion(){
@@ -2364,7 +2539,7 @@ function openEditMatchModal(archId,idx){
   if(!requireLoggedIn())return;
   const list=archId?state.archive.find(a=>a.id===archId)?.matches:state.matches;
   const m=list?.[idx]; if(!m)return;
-  editingMatchContext={archId,idx};
+  editingMatchContext={archId,id:m.id};
   document.getElementById('em-modal-title').textContent=`RUNDE ${m.round} BEARBEITEN`;
   document.getElementById('em-team-a-names').textContent=m.teamA.join(' & ');
   document.getElementById('em-team-b-names').textContent=m.teamB.join(' & ');
@@ -2379,18 +2554,22 @@ function adjustEditMatchScore(t,d){triggerHaptic('point',false);const el=documen
 function updateEditMatchSaveBtn(){const a=parseInt(document.getElementById('em-input-a').value,10)||0,b=parseInt(document.getElementById('em-input-b').value,10)||0;document.getElementById('em-save-btn').disabled=a===b||(a===0&&b===0);}
 function saveEditedMatch(){
   if(!editingMatchContext)return;
-  const{archId,idx}=editingMatchContext;
+  const{archId,id}=editingMatchContext;
   const list=archId?state.archive.find(a=>a.id===archId)?.matches:state.matches;
-  if(!list?.[idx])return;
+  const idx=list?list.findIndex(m=>m.id===id):-1;
+  if(idx<0){closeEditMatchModal();return showToast('Das Match wurde inzwischen geändert.');}
   const a=parseInt(document.getElementById('em-input-a').value,10)||0,b=parseInt(document.getElementById('em-input-b').value,10)||0;
-  if(a===b)return;
+  if(a===b||!confirmScore(a,b))return;
   list[idx].scoreA=a;list[idx].scoreB=b;
   saveState(archId ? 'archive' : 'matches');
   closeEditMatchModal(); renderAll();
 }
 function deleteEditedMatch(){
   if(!editingMatchContext||!requireTwoTapConfirm('del_m','Nochmal tippen zum Löschen'))return;
-  const{archId,idx}=editingMatchContext;
+  const{archId,id}=editingMatchContext;
+  const list=archId?state.archive.find(a=>a.id===archId)?.matches:state.matches;
+  const idx=list?list.findIndex(m=>m.id===id):-1;
+  if(idx<0){closeEditMatchModal();return showToast('Das Match wurde inzwischen geändert.');}
   if(archId){
     const a=state.archive.find(x=>x.id===archId);
     if(a){a.matches.splice(idx,1);if(!a.matches.length)state.archive=state.archive.filter(x=>x.id!==archId);}
@@ -2629,7 +2808,7 @@ function updateRetroButtons() {
 
 function addDraftMatchToRetroSession() {
   const cur = getCurrentRetroMatchDraft();
-  if (!cur.valid) return;
+  if (!cur.valid || !confirmScore(cur.scoreA, cur.scoreB)) return;
   retroDraft.sessionMatches.push({
     teamA: cur.teamA,
     teamB: cur.teamB,
@@ -2750,6 +2929,7 @@ function renderRetroModal() {
 function saveRetroModal() {
   if (!requireLoggedIn()) return;
   const cur = getCurrentRetroMatchDraft();
+  if (cur.valid && !confirmScore(cur.scoreA, cur.scoreB)) return;
 
   if (retroDraft.mode === 'match') {
     if (!cur.valid) return showToast('Bitte 2 vs. 2 Spieler und gültiges Ergebnis wählen.');
@@ -3670,39 +3850,33 @@ function shareWhatsAppRecap(){
   shareOrCopyText({ title: 'Berlinistan Padel Recap', text, fallbackToast: 'Recap kopiert!' });
 }
 
+function archiveCurrentSession(done){
+  let archived = null;
+  mutateRoom(['archive', 'matches', 'currentMatch'], () => {
+    archived = null;
+    if (!state.matches.length && !state.currentMatch) return false;
+    if (state.matches.length) {
+      archived = { id: `arch_${state.matches[0].id}`, date: new Date().toLocaleDateString('de-DE'), timestamp: Date.now(), mode: state.gameMode, matches: [...state.matches] };
+      state.archive.push(archived);
+    }
+    state.matches = []; state.currentMatch = null;
+  }, () => done?.(archived));
+}
+
 function resetSessionPoints(){
   if(!requireLoggedIn()||!requireTwoTapConfirm('rst_s','Nochmal tippen zum Archivieren'))return;
-  let archived = null;
-  if(state.matches.length){
-    const d=new Date();
-    archived={id:generateId('arch'),date:d.toLocaleDateString('de-DE'),timestamp:Date.now(),mode:state.gameMode,matches:[...state.matches]};
-    state.archive.push(archived);
-  }
-  state.matches=[];state.currentMatch=null;
-  saveState(['archive', 'matches', 'currentMatch']);
-  renderAll();
-  if (archived) openSessionRecapModal(archived);
+  archiveCurrentSession(a => { if (a) openSessionRecapModal(a); });
 }
 
 function endSession(){
   if(!requireLoggedIn()||isEndingSession)return;
+  if(!state.matches.length&&!state.currentMatch)return showToast('Keine laufende Session.');
   isEndingSession=true;
-  try{
-    if(!state.matches.length&&!state.currentMatch)return showToast('Keine laufende Session.');
-    let a=null;
-    if(state.matches.length){
-      const d=new Date();
-      a={id:generateId('arch'),date:d.toLocaleDateString('de-DE'),timestamp:Date.now(),mode:state.gameMode,matches:[...state.matches]};
-      state.archive.push(a);
-    }
-    state.matches=[];state.currentMatch=null;
-    saveState(['archive', 'matches', 'currentMatch']);
-    runViewTransition(() => {
-      renderAll();
-      switchTab('match', { fromSwipe: true });
-    });
+  archiveCurrentSession(a => {
+    runViewTransition(() => { renderAll(); switchTab('match', { fromSwipe: true }); });
     if(a)openSessionRecapModal(a);
-  }finally{isEndingSession=false;}
+  });
+  isEndingSession=false;
 }
 
 function openSessionRecapModal(a){
@@ -4087,7 +4261,14 @@ async function forceAppUpdate(){
 }
 function toggleSettingsBackup(){const b=document.getElementById('settings-backup-box'),c=document.getElementById('settings-backup-chevron');const h=b.classList.toggle('hidden');c?.classList.toggle('is-open',!h);}
 function exportBackupJSON(){const j=JSON.stringify(state,null,2);document.getElementById('json-backup-input').value=j;copyTextFallback(j);showToast('JSON kopiert!');}
-function importBackupJSON(){try{state=normalizeState(JSON.parse(document.getElementById('json-backup-input').value));saveState();renderAll();showToast('Importiert!');}catch(_){showToast('Ungültiges JSON.');}}
+function importBackupJSON(){
+  if(!requireLoggedIn())return;
+  let data;
+  try{data=JSON.parse(document.getElementById('json-backup-input').value);}catch(_){return showToast('Ungültiges JSON.');}
+  if(!data||!data.players)return showToast('Das ist kein Backup dieser App.');
+  if(!requireTwoTapConfirm('import','Überschreibt den ganzen Raum. Nochmal tippen.'))return;
+  state=normalizeState(data);saveState();renderAll();showToast('Importiert!');
+}
 
 function checkAutoSessionSchedule(){
   if(!currentAccount||isSwitchingRoom)return;
@@ -4797,8 +4978,8 @@ window.addEventListener('DOMContentLoaded',()=>{
     if(r){
       const p=JSON.parse(r);
       if(p?.key&&p?.name){
-        currentAccount=p;
-        persistAccountToCloud();
+        currentAccount=p; // nicht hochladen: die Cloud ist führend
+        accountCloudReady = !firebaseDb;
         subscribeToAccountCloud(p.key);
       }
     }
