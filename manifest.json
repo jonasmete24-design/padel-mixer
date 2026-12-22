@@ -1,0 +1,27 @@
+{
+  "id": "./",
+  "name": "Berlinistan Padel",
+  "short_name": "Padel",
+  "description": "Live-Scoreboard, Fair-Pairing, Rangliste & Terminplanung für Berlinistan Padel.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050507",
+  "theme_color": "#090b10",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "2048x2048",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.png",
+      "sizes": "2048x2048",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

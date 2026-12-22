@@ -1,0 +1,1121 @@
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+
+  /* Reines OLED-Schwarz + iOS Liquid Glass Tokens */
+  --lg-bg-deep: #050507;
+  --lg-bg-mid: #0A0A0C;
+  --lg-text-primary: #ffffff;
+  --lg-text-secondary: rgba(255, 255, 255, 0.72);
+  --lg-text-muted: rgba(255, 255, 255, 0.48);
+  --lg-border: rgba(255, 255, 255, 0.24);
+  --lg-border-soft: rgba(255, 255, 255, 0.14);
+  --lg-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  --lg-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+
+  /* Semantik-Farben */
+  --lg-cta-bg: #ffffff;
+  --lg-cta-ink: #111111;
+  --lg-success: #1eaa52;
+  --lg-success-bg: rgba(30, 170, 82, 0.16);
+  --lg-success-border: rgba(30, 170, 82, 0.42);
+  --lg-danger: #ff3b30;
+  --lg-danger-bg: rgba(255, 59, 48, 0.16);
+  --lg-danger-border: rgba(255, 59, 48, 0.42);
+
+  /* Typografie */
+  --font-display: "Bebas Neue", Impact, "Arial Narrow", sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+
+  /* Einheitliches iOS-Motion-System */
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 160ms;
+  --dur-base: 280ms;
+  --dur-sheet: 380ms;
+
+  /* Legacy-Aliases auf das zentrale Motion-System */
+  --ios-spring: var(--ease-spring);
+  --ios-sheet: var(--ease-spring);
+  --ios-bounce: var(--ease-snappy);
+  --ios-smooth: var(--ease-snappy);
+
+  color-scheme: dark;
+}
+
+/* Noch tieferes OLED-Schwarz im expliziten Dunkel-Modus */
+html.dark-glass {
+  --lg-bg-deep: #050507;
+  --lg-bg-mid: #08080A;
+}
+
+/* Anti-FOUC: Verhindert kurzes Aufblitzen versteckter Modals vor Tailwind-Init */
+.hidden { display: none !important; }
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+img, svg, a, button { -webkit-user-drag: none; }
+button, a, label, [onclick] { touch-action: manipulation; }
+input, textarea, select {
+  user-select: text;
+  -webkit-touch-callout: default;
+  touch-action: manipulation;
+  font-family: var(--font-sans);
+}
+
+/* Verhindert den automatischen Viewport-Zoom in iOS Safari bei Fokus auf Inputs < 16px */
+@supports (-webkit-touch-callout: none) {
+  input:not(.text-xl):not(.text-2xl):not(.lg-score-input),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--lg-bg-deep);
+  color: var(--lg-text-primary);
+  font-family: var(--font-sans);
+  font-weight: 400;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Nike-Sport-Typografie Klassen */
+.nk-display-score {
+  font-family: var(--font-display);
+  font-size: 56px;
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+.nk-display-round {
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+.nk-display-kpi {
+  font-family: var(--font-display);
+  font-size: 48px;
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.nk-display-kpi-sm {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Semantische Text- & Statusfarben */
+.lg-text-white { color: #ffffff; }
+.lg-text-sec { color: var(--lg-text-secondary); }
+.lg-text-muted { color: var(--lg-text-muted); }
+.lg-text-success { color: var(--lg-success) !important; }
+.lg-text-danger { color: var(--lg-danger) !important; }
+
+/* Lesbarkeits-Scrim für weiße iOS-Statusleisten-Symbole */
+.ios-status-scrim {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--sat) + 16px);
+  z-index: 44;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(6, 8, 12, 0.82) 0%, rgba(9, 11, 16, 0.35) 65%, rgba(9, 11, 16, 0) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+}
+html.is-standalone .ios-status-scrim {
+  display: block;
+}
+
+/* Ruhiger, reiner OLED-Schwarz-Hintergrund (#050507 bis #0A0A0C) */
+.liquid-ambient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--lg-bg-deep) 0%, var(--lg-bg-mid) 52%, var(--lg-bg-deep) 100%);
+}
+.ambient-orb {
+  display: none;
+}
+
+/* Haupt-Container (Mobile-First, ohne Scroll-Lock) */
+.app-shell {
+  width: 100%;
+  max-width: 444px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+  padding-bottom: calc(104px + var(--sab));
+  overflow-x: clip;
+}
+
+@media (min-width: 481px) {
+  .app-shell {
+    border-left: 1px solid rgba(255, 255, 255, 0.10);
+    border-right: 1px solid rgba(255, 255, 255, 0.10);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(20, 22, 28, 0.12) 100%);
+    box-shadow: 0 0 80px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* Freischwebender visionOS Liquid-Glass-Header (Pill-Capsule) */
+.pt-header-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  padding: calc(10px + var(--sat)) 14px 6px;
+  pointer-events: none;
+}
+
+.pt-header {
+  pointer-events: auto;
+  position: relative;
+  border-radius: 9999px;
+  padding: 7px 9px 7px 11px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(20, 22, 28, 0.34) 100%);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--lg-border);
+  box-shadow:
+    var(--lg-shadow),
+    var(--lg-highlight);
+}
+
+.header-glass-pill {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 9999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.sync-dot-live {
+  background-color: var(--lg-success);
+  box-shadow: 0 0 0 3px rgba(30, 170, 82, 0.26), 0 0 10px rgba(30, 170, 82, 0.75);
+}
+.sync-dot-offline {
+  background-color: rgba(255, 255, 255, 0.38);
+}
+
+/* Ruhige, rahmenarme Glas-Cards (hauchzarte 0.07-Kante, kein Box-in-Box) */
+.pt-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 24px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+  transform: translateZ(0);
+}
+
+/* Dezent getönte Fokus-Glaskarten */
+.lg-tint-court {
+  background: linear-gradient(150deg, rgba(30, 170, 82, 0.12) 0%, rgba(255, 255, 255, 0.05) 55%);
+}
+.lg-tint-trophy {
+  background: linear-gradient(150deg, rgba(165, 200, 255, 0.11) 0%, rgba(255, 255, 255, 0.05) 55%);
+}
+.lg-tint-billing {
+  background: linear-gradient(150deg, rgba(30, 170, 82, 0.10) 0%, rgba(255, 255, 255, 0.05) 60%);
+}
+
+/* Innenflächen: nur sanftes Fill statt zweiter Box */
+.glass-subpanel {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 20px;
+  box-shadow: none;
+}
+
+/* Segmented-Schiene ohne Außenrahmen */
+.glass-track {
+  background: rgba(255, 255, 255, 0.07);
+  border: none;
+  border-radius: 9999px;
+  box-shadow: none;
+}
+
+/* Typografie-Hierarchie */
+.lg-screen-title {
+  font-family: var(--font-display);
+  font-size: 42px;
+  font-weight: 400;
+  line-height: 0.92;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+.lg-section-title {
+  font-family: var(--font-sans);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+.lg-group-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lg-text-muted);
+  padding: 0 16px;
+}
+
+/* iOS-Inset-Gruppen & Listen */
+.ios-group {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 22px;
+  overflow: hidden;
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+.ios-group > *,
+.ios-list > * {
+  position: relative;
+}
+.ios-group > * + *::before,
+.ios-list > * + *::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.07);
+  pointer-events: none;
+}
+.ios-list > * + *::before {
+  left: 64px;
+}
+.ios-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 14px 10px 16px;
+  transition: background-color 0.18s ease;
+}
+.ios-row[onclick]:active {
+  background: rgba(255, 255, 255, 0.04);
+}
+.ios-add-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 8px 8px 16px;
+}
+.ios-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+}
+.ios-field-label {
+  font-size: 15px;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+.ios-field-input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: #ffffff;
+  text-align: right;
+  font-size: 15px;
+}
+.ios-field-input::placeholder {
+  color: rgba(255, 255, 255, 0.34);
+}
+.ios-field-input.text-left { text-align: left; }
+select.ios-field-input {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  background: transparent !important;
+  background-image: none !important;
+  width: 100%;
+  height: 48px;
+  line-height: 48px;
+  padding: 0 22px 0 0;
+  text-align: right;
+  text-align-last: right;
+  direction: rtl;
+  color: var(--lg-text-secondary);
+}
+select.ios-field-input::-ms-expand {
+  display: none;
+}
+select.ios-field-input option {
+  background-color: #14171f;
+  color: #ffffff;
+}
+.ios-field-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 16px 14px;
+}
+
+/* Einheitliches Apple iOS Liquid-Glass Segmented Control (.liquid-segmented) */
+.liquid-segmented {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  isolation: isolate;
+}
+.liquid-seg-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.12) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.75),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.18),
+    0 4px 14px rgba(0, 0, 0, 0.28),
+    0 0 12px rgba(255, 255, 255, 0.12);
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    width 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 180ms ease;
+  will-change: transform, width;
+}
+.liquid-seg-thumb.is-ready {
+  opacity: 1;
+}
+.liquid-seg-thumb.no-anim {
+  transition: none !important;
+}
+.liquid-seg-btn {
+  position: relative;
+  z-index: 1;
+  height: 38px;
+  border-radius: 9999px;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.60);
+  transition:
+    transform 150ms var(--ease-snappy),
+    color 220ms var(--ease-snappy),
+    opacity 150ms var(--ease-snappy);
+}
+.liquid-seg-btn.is-active {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.liquid-seg-btn:active:not(:disabled) {
+  transform: scale3d(0.97, 0.97, 1);
+}
+
+/* Lobby: CTA über dem Floating Dock verankert */
+.lobby-shell {
+  min-height: calc(100dvh - 200px - var(--sat) - var(--sab));
+}
+.lobby-cta {
+  position: sticky;
+  bottom: calc(96px + var(--sab));
+  z-index: 20;
+  margin-top: auto;
+  padding-top: 14px;
+}
+.lobby-cta::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  right: -14px;
+  top: -28px;
+  bottom: -110px;
+  background: linear-gradient(180deg, rgba(5, 5, 7, 0) 0%, rgba(5, 5, 7, 0.90) 42%);
+  pointer-events: none;
+  z-index: -1;
+}
+.lobby-cta .lg-btn-primary:not(:disabled) {
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), inset 0 1px 0 #ffffff;
+}
+
+/* Unsichtbare Scrollbars in Viewport, Sheets & Scroll-Containern */
+html,
+body,
+.liquid-modal-sheet,
+.liquid-modal-sheet *,
+.overflow-y-auto,
+.overflow-x-auto {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.liquid-modal-sheet::-webkit-scrollbar,
+.liquid-modal-sheet *::-webkit-scrollbar,
+.overflow-y-auto::-webkit-scrollbar,
+.overflow-x-auto::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Pill-Eingabefelder */
+.glass-input {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9999px;
+  color: #ffffff;
+  box-shadow: none;
+  outline: none;
+  font-weight: 400;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+textarea.glass-input {
+  border-radius: 20px;
+}
+.glass-input::placeholder {
+  color: rgba(255, 255, 255, 0.42);
+}
+.glass-input:focus {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.32);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+}
+select.glass-input option {
+  background-color: #14171f;
+  color: #ffffff;
+}
+
+/* Native Number-Spinbuttons ausblenden */
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Hintergrund-Scroll sperren solange ein Modal geöffnet ist (nur Nicht-iOS) */
+@supports not (-webkit-touch-callout: none) {
+  html.modal-open,
+  body.modal-open {
+    overflow: hidden !important;
+  }
+}
+.pt-modal-backdrop {
+  overscroll-behavior: contain;
+}
+.liquid-modal-sheet {
+  overscroll-behavior: contain;
+}
+
+/* Custom-Selects in Pill-Form */
+select.glass-select {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  background-image: none !important;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 44px;
+  line-height: 42px;
+  padding: 0 34px 0 16px;
+  margin: 0;
+  border-radius: 9999px;
+}
+select.glass-select::-ms-expand {
+  display: none;
+}
+
+/* iOS Safari Date-Input in Pill-Form */
+input[type="date"].glass-date {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 16px;
+  margin: 0;
+  text-align: left;
+  border-radius: 9999px;
+}
+input[type="date"].glass-date::-webkit-date-and-time-value {
+  text-align: left;
+}
+input[type="date"].glass-date::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  opacity: 0.72;
+  cursor: pointer;
+}
+
+/* Freischwebende Pill-Buttons (9999px) */
+/* Primary: Kontrastreiches Weiß mit schwarzer Schrift (#111111) */
+.lg-btn-primary,
+.glass-pill-blue,
+.glass-pill-lime {
+  color: #111111 !important;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  border-radius: 9999px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 #ffffff;
+}
+
+/* Secondary & Filter-Chips: Klares, spiegelndes Glas */
+.lg-btn-glass,
+.glass-btn-soft,
+.glass-pill-coral {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9999px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+/* Einheitliche Disabled-Optik */
+.billing-action-btn:disabled,
+.lg-btn-primary:disabled,
+.lg-btn-glass:disabled,
+.glass-pill-blue:disabled,
+.glass-pill-lime:disabled {
+  opacity: 1 !important;
+  background: rgba(255, 255, 255, 0.10) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: rgba(255, 255, 255, 0.42) !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Semantische Glas-Badges & Pill-Zustände */
+.lg-pill-success {
+  color: #ffffff !important;
+  background: linear-gradient(145deg, rgba(30, 170, 82, 0.34) 0%, rgba(30, 170, 82, 0.18) 100%);
+  border: 1px solid var(--lg-success-border);
+  border-radius: 9999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.lg-pill-danger {
+  color: var(--lg-danger) !important;
+  background: linear-gradient(145deg, rgba(255, 59, 48, 0.18) 0%, rgba(20, 22, 28, 0.30) 100%);
+  border: 1px solid var(--lg-danger-border);
+  border-radius: 9999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20);
+}
+.lg-pill-danger-solid {
+  color: #ffffff !important;
+  background: linear-gradient(145deg, rgba(255, 59, 48, 0.42) 0%, rgba(255, 59, 48, 0.22) 100%);
+  border: 1px solid rgba(255, 59, 48, 0.58);
+  border-radius: 9999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+.lg-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 3px 11px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--lg-text-secondary);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+}
+
+.new-duo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px 8px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+  color: #ffffff;
+  background: linear-gradient(145deg, rgba(30, 170, 82, 0.36) 0%, rgba(30, 170, 82, 0.18) 100%);
+  border: 1px solid var(--lg-success-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  white-space: nowrap;
+}
+
+.bo3-set-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2.5px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--lg-text-secondary);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  white-space: nowrap;
+}
+
+.icon-circle-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+.icon-circle-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* Aufschlag-Indikator in Erfolg-Grün (#1eaa52) mit Glas-Halo */
+.lg-serve-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background-color: var(--lg-success);
+  box-shadow: 0 0 0 3px rgba(30, 170, 82, 0.26), 0 0 10px rgba(30, 170, 82, 0.8);
+}
+
+/* Taktiler Liquid-Glass Padelball-Button (92x92px Touch-Target + iOS-Taptic-Switch) */
+.padel-ball-btn {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #ffffff;
+  background:
+    radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.10) 42%, rgba(20, 22, 28, 0.42) 100%);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.42),
+    0 0 0 4px rgba(255, 255, 255, 0.06),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.35);
+  transition:
+    transform var(--dur-fast) var(--ease-snappy),
+    background-color var(--dur-fast) var(--ease-snappy),
+    border-color var(--dur-fast) var(--ease-snappy),
+    opacity var(--dur-fast) var(--ease-snappy);
+}
+.padel-ball-btn:active:not(.is-disabled) {
+  transform: scale3d(0.94, 0.94, 1);
+}
+.padel-ball-btn:disabled,
+.padel-ball-btn.is-disabled {
+  opacity: 0.34;
+  pointer-events: none;
+  cursor: default;
+}
+.ios-switch-proxy {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 0.001;
+  pointer-events: none;
+  border: 0;
+  outline: none;
+}
+
+/* Freischwebendes Liquid-Glass Bottom-Dock (Floating Pill mit Abstand zum unteren Bildschirmrand) */
+.bottom-nav {
+  position: fixed;
+  bottom: calc(14px + var(--sab));
+  left: 50%;
+  width: calc(100% - 28px);
+  max-width: 412px;
+  min-height: 68px;
+  padding: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(20, 22, 28, 0.44) 100%);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow:
+    0 14px 40px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  z-index: 40;
+  overflow: hidden;
+  transform: translate3d(-50%, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: transform var(--dur-sheet) var(--ease-spring), opacity var(--dur-base) var(--ease-snappy);
+}
+body.is-keyboard-open .bottom-nav,
+body.modal-open .bottom-nav {
+  display: none !important;
+}
+
+/* Gleitende aktive Specular-Glas-Pill mit Spring-Physik */
+.bnav-liquid-pill {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  width: calc((100% - 24px) / 3);
+  transform: translate3d(calc(var(--nav-idx, 0) * (100% + 6px)), 0, 0);
+  transition: transform var(--dur-sheet) var(--ease-spring);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+}
+.bnav-liquid-pill-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.10) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.46);
+  transform: scale3d(1, 1, 1);
+}
+.bnav-liquid-pill-inner.is-morphing {
+  animation: liquidPillMorph var(--dur-base) var(--ease-spring);
+}
+
+@keyframes liquidPillMorph {
+  0% { transform: scale3d(1, 1, 1); }
+  42% { transform: scale3d(1.04, 0.96, 1); }
+  100% { transform: scale3d(1, 1, 1); }
+}
+
+.bottom-nav button {
+  position: relative;
+  z-index: 1;
+  height: 56px;
+  border-radius: 9999px;
+  color: var(--lg-text-muted);
+  transition:
+    transform var(--dur-fast) var(--ease-snappy),
+    opacity var(--dur-fast) var(--ease-snappy);
+}
+.bottom-nav button.is-glass-active {
+  color: #ffffff;
+}
+.bottom-nav button:active {
+  transform: scale3d(0.96, 0.96, 1);
+  opacity: 0.85;
+}
+.bottom-nav button svg {
+  transition: transform var(--dur-base) var(--ease-spring);
+}
+.bottom-nav button.is-glass-active svg {
+  transform: translate3d(0, -1px, 0) scale(1.06);
+}
+
+/* Einheitliches, taktiles Tap-Feedback für Buttons & Chips */
+.tap-btn,
+.lg-btn-primary,
+.lg-btn-glass,
+.icon-circle-btn,
+.lg-pill-success,
+.lg-pill-danger,
+.lg-pill-danger-solid {
+  transition:
+    transform var(--dur-fast) var(--ease-snappy),
+    background-color var(--dur-fast) var(--ease-snappy),
+    border-color var(--dur-fast) var(--ease-snappy),
+    opacity var(--dur-fast) var(--ease-snappy);
+}
+.tap-btn:active:not(:disabled):not(.padel-ball-btn) {
+  transform: scale3d(0.96, 0.96, 1);
+  opacity: 0.85;
+}
+
+/* Sanfte Tab-View Übergänge */
+@keyframes tabSlideFromRight {
+  0% { opacity: 0; transform: translate3d(16px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes tabSlideFromLeft {
+  0% { opacity: 0; transform: translate3d(-16px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.tab-anim-right {
+  animation: tabSlideFromRight var(--dur-base) var(--ease-spring) both;
+  will-change: transform, opacity;
+}
+.tab-anim-left {
+  animation: tabSlideFromLeft var(--dur-base) var(--ease-spring) both;
+  will-change: transform, opacity;
+}
+
+/* Knackiger Scale-Pulse bei jeder Punktänderung & Scoring-Ball-Rückfedern */
+@keyframes scoreSpringPop {
+  0% { transform: scale3d(1, 1, 1); }
+  40% { transform: scale3d(1.18, 1.18, 1) translate3d(0, -1px, 0); }
+  100% { transform: scale3d(1, 1, 1); }
+}
+@keyframes padelBallSquish {
+  0% { transform: scale3d(1, 1, 1); }
+  35% { transform: scale3d(0.94, 0.94, 1); }
+  72% { transform: scale3d(1.03, 1.03, 1); }
+  100% { transform: scale3d(1, 1, 1); }
+}
+#score-a,
+#score-b {
+  transform-origin: center center;
+  will-change: transform;
+}
+.is-score-popping { animation: scoreSpringPop 240ms var(--ease-snappy); }
+.is-ball-bouncing { animation: padelBallSquish var(--dur-base) var(--ease-snappy); }
+
+/* Dezentes Pulsieren am Matchball- / Satzball-Pill im Live-Scoreboard */
+@keyframes matchballPulseSuccess {
+  0%, 100% {
+    transform: scale3d(1, 1, 1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 0 0 rgba(30, 170, 82, 0);
+  }
+  50% {
+    transform: scale3d(1.035, 1.035, 1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 0 14px 1px rgba(30, 170, 82, 0.34);
+  }
+}
+@keyframes matchballPulseNeutral {
+  0%, 100% {
+    transform: scale3d(1, 1, 1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 0 rgba(255, 255, 255, 0);
+  }
+  50% {
+    transform: scale3d(1.025, 1.025, 1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 0 12px 1px rgba(255, 255, 255, 0.16);
+  }
+}
+#matchball-pill:not(.hidden) {
+  display: inline-flex;
+  align-items: center;
+  animation: matchballPulseSuccess 2.1s ease-in-out infinite;
+  will-change: transform, box-shadow;
+}
+#matchball-pill.lg-badge:not(.hidden) {
+  animation-name: matchballPulseNeutral;
+}
+
+/* Ultra-transparente Liquid-Glass Modals & iOS Bottom-Sheets */
+.pt-modal-backdrop {
+  background: rgba(4, 6, 10, 0.60);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  opacity: 1;
+  transition: opacity var(--dur-base) var(--ease-spring);
+  will-change: opacity;
+}
+.pt-modal-backdrop.is-entering,
+.pt-modal-backdrop.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.liquid-modal-sheet {
+  background: linear-gradient(155deg, rgba(36, 40, 52, 0.52) 0%, rgba(18, 20, 26, 0.66) 100%);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border: 1px solid var(--lg-border);
+  border-radius: 24px;
+  box-shadow:
+    0 18px 52px rgba(0, 0, 0, 0.55),
+    var(--lg-highlight);
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition:
+    transform var(--dur-sheet) var(--ease-spring),
+    opacity var(--dur-base) var(--ease-spring);
+  will-change: transform, opacity;
+}
+
+@media (max-width: 639px) {
+  .pt-modal-backdrop.items-end .liquid-modal-sheet {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    border-bottom: none;
+  }
+  .pt-modal-backdrop.items-end.is-entering .liquid-modal-sheet,
+  .pt-modal-backdrop.items-end.is-closing .liquid-modal-sheet {
+    transform: translate3d(0, 24px, 0);
+    opacity: 0;
+  }
+  .pt-modal-backdrop.items-center.is-entering .liquid-modal-sheet,
+  .pt-modal-backdrop.items-center.is-closing .liquid-modal-sheet {
+    transform: translate3d(0, 0, 0) scale(0.96);
+    opacity: 0;
+  }
+}
+@media (min-width: 640px) {
+  .pt-modal-backdrop.is-entering .liquid-modal-sheet,
+  .pt-modal-backdrop.is-closing .liquid-modal-sheet {
+    transform: translate3d(0, 0, 0) scale(0.96);
+    opacity: 0;
+  }
+}
+
+.sheet-grabber {
+  width: 40px;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.28);
+  margin: 0 auto 10px;
+  flex-shrink: 0;
+}
+
+.ios-profile-sheet {
+  height: 92vh;
+  height: 92dvh;
+  max-height: 92dvh;
+}
+@media (min-width: 640px) {
+  .ios-profile-sheet {
+    height: auto;
+    max-height: 88vh;
+  }
+}
+
+/* Profil-Hero-Banner mit feinem visionOS-Lichtschimmer */
+/* Profil-Header steht frei im Sheet (kein Kasten) */
+.profile-hero-banner {
+  position: relative;
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.profile-avatar-halo {
+  position: relative;
+  padding: 4px;
+  border-radius: 26px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.08) 100%);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* Freischwebender Liquid-Glass Dynamic-Island Toast */
+@keyframes dynamicIslandPop {
+  0% { opacity: 0; transform: translate3d(-50%, -18px, 0) scale(0.86); }
+  100% { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+}
+.liquid-toast {
+  background: linear-gradient(145deg, rgba(32, 36, 46, 0.78) 0%, rgba(16, 18, 24, 0.86) 100%);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 9999px;
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.48),
+    var(--lg-highlight);
+  animation: dynamicIslandPop 0.38s var(--ios-spring) both;
+  will-change: transform, opacity;
+}
+
+/* Login-Gate auf demselben reinen OLED-Schwarz */
+.login-gate-bg {
+  background: linear-gradient(180deg, #050507 0%, #0A0A0C 52%, #050507 100%);
+}
+.login-glass-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.10) 0%, rgba(20, 22, 28, 0.34) 100%);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--lg-border);
+  border-radius: 24px;
+  box-shadow:
+    var(--lg-shadow),
+    var(--lg-highlight);
+}
+
+.accordion-chevron { transition: transform var(--dur-base) var(--ease-spring); }
+.accordion-chevron.is-open { transform: rotate(180deg); }
+
+/* Weißes Kontrast-Pad für PayPal-QR-Code bleibt für zuverlässiges Kamera-Scanning erhalten */
+#billing-qr-container {
+  background-color: #ffffff !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
